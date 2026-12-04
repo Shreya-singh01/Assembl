@@ -31,6 +31,8 @@ dev = [
     "mongomock-motor==0.0.34",
     "aiohttp==3.11.11",  # Socket.IO asyncio client in tests
 ]
+# Figures for the paper (python -m app.research.cli simulate)
+paper = ["matplotlib==3.9.4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

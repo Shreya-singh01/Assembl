@@ -163,3 +163,25 @@ def test_judgments_need_declared_provenance(raw):
     d["judgment_provenance"] = "none"
     with pytest.raises(ValueError):
         scenario_from_dict(d)
+
+
+def test_label_free_simulation_reports_no_judgment_metrics(scenarios, ev):
+    from app.research.simulation import latex_tables, run_simulation
+
+    sim = run_simulation(scenarios[:6], ev, repeats=1)
+    assert sim["is_research_evidence_about_suitability"] is False
+    assert all(r["mandatory_violations"] == 0 for r in sim["results"].values())
+    assert all("ndcg@5" not in r for r in sim["results"].values())
+    assert "M3 vs M4: added coverage@5" in sim["paired_tests"]
+    ci = sim["results"]["M4"]["added_coverage@5_ci"]
+    assert ci["low"] <= ci["mean"] <= ci["high"]
+    tau = sim["behaviour"]["changed_membership"]["per_method_mean_kendall_tau"]
+    assert tau["M1"] == tau["M2"] == tau["M3"] == 1.0
+    assert "NDCG@5 and Precision@5 require human judgments" in latex_tables(sim)
+
+
+def test_mandatory_skill_variants_keep_eligible_candidates(scenarios):
+    for s in scenarios:
+        if any(r.mandatory for r in s.project.requirements):
+            pool, _ = eligible_pool(s)
+            assert len(pool) >= 3, s.scenario_id

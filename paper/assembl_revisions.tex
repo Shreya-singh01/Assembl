@@ -1,0 +1,289 @@
+% =============================================================================
+% Assembl - revised text for the demo / work-in-progress submission (Option C)
+%
+% Each block below is marked  % >>> REPLACE / INSERT / ADD  with the place in
+% the current PDF it belongs. Figures: paper/figures/. Tables 2-4: paper/tables.tex
+% (\input{tables} or paste). Every number comes from
+%   research/reports/simulation_20261106T105911Z/simulation.json
+% (Scenario A ranks: backend/scripts/paper_scenario_a.py ranks) and is reproducible with
+%   python -m app.research.cli simulate --scenarios ../research/scenarios/synthetic --out ../research/reports
+%
+% Requires: \usepackage{graphicx}
+% If the venue is double-blind, anonymise the author block and the repository link.
+% =============================================================================
+
+
+% >>> REPLACE the author block (title page) -----------------------------------
+\author{Shreya Kumari\textsuperscript{1}, Saiesha Mittal\textsuperscript{1}, Vidhi Arora\textsuperscript{1}\\[4pt]
+\textsuperscript{1}Department of Artificial Intelligence and Data Science,\\
+Indira Gandhi Delhi Technical University for Women, Delhi, India\\[2pt]
+\texttt{sshreya.singh054@gmail.com}, \texttt{saieshamittal.17@gmail.com}, \texttt{aroravidhi342@gmail.com}}
+
+
+% >>> REPLACE the Abstract ----------------------------------------------------
+\begin{abstract}
+Students forming teams for projects, hackathons and competitions often recruit from within their existing
+social circles, which can leave required roles unfilled or produce teams whose members share the same skills.
+Most recommendation approaches for this task compare a candidate with the project description, yet the
+usefulness of a candidate also depends on who is already on the team. This paper presents Assembl, a framework
+and working system that helps a partially formed student team, whether it has a single member or several, find
+its remaining members through ranked, explained recommendations. Assembl combines three groups of signals
+(five features): semantic similarity between a candidate profile and the project description, computed with
+pretrained sentence embeddings; the increase in importance-weighted coverage of the project's required skills
+that the candidate would bring to the current team; and practical collaboration factors such as vacant roles,
+shared availability and expected commitment. Mandatory eligibility rules filter the candidate pool, and a
+transparent weighted score ranks the remaining candidates with explanations derived only from the scoring
+inputs. We describe a full implementation and report a simulation study on 60 synthetic team scenarios that
+measures only quantities which do not depend on human judgments. Against keyword, TF-IDF and semantic-only
+baselines, the team-aware variants are the only methods whose rankings respond to changes in team membership;
+adding skill-gap contribution to semantic matching raises the mean coverage added by the top five candidates by
+36\% (never lowering it in any scenario), and the full method reduces soft-constraint conflicts in the top five
+from 55--57\% to 37\%. Whether these rankings agree with students' own suitability judgments is not tested here;
+we specify the human-judgment protocol that will answer that question.
+\end{abstract}
+
+
+% >>> REPLACE the "Proposed contributions" list in Section 1 ------------------
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A formulation that separates project relevance from marginal contribution to an existing team,
+        expressed as a change in importance-weighted requirement coverage.
+  \item A ranking framework, Assembl, that applies mandatory eligibility rules first and then combines
+        normalized relevance, contribution and collaboration features using interpretable weights, with
+        explanations built only from the scoring inputs.
+  \item A working implementation (web platform, ranking engine and evaluation pipeline) in which every
+        recommendation is computed by the method described here.
+  \item A label-free simulation study on 60 synthetic scenarios, and an evaluation protocol based on
+        independent student suitability judgments that the study does not replace.
+\end{itemize}
+
+
+% >>> REPLACE in Section 4.1, the last sentence of the "team requirement form" paragraph
+% ("Each requirement will be marked as essential (enforced as a rule) or preferred (used in ranking).")
+Separately from its importance, each requirement can be marked \emph{mandatory}. A mandatory requirement is
+enforced as an eligibility rule (Section~4.4); the importance level only weights coverage. We use
+\emph{essential} exclusively for importance level~3 and \emph{mandatory} for rules, so that an essential skill
+influences ranking without excluding anyone unless the creator also makes it mandatory.
+% (Also replace "essential" by "mandatory" in Section 4.4, line "satisfy every requirement the creator
+%  marked as essential", and in Scenario B: "If shared availability is marked mandatory, Y is filtered out.")
+
+
+% >>> INSERT at the end of the second paragraph of Section 4.2 ----------------
+We use the publicly available \texttt{all-MiniLM-L6-v2} Sentence-Transformers model (384 dimensions) without
+fine-tuning. Proficiency numbers are not included in the profile text, and a candidate whose profile text is
+empty receives $f_{\text{sem}}=0$.
+
+
+% >>> INSERT after the first paragraph of Section 4.4 (eligibility) ------------
+A mandatory skill requirement is met when the candidate states a proficiency of at least $r_s$; stating a lower
+level, or an explicit ``none'', fails it. Because unknown information is kept distinct from confirmed absence
+(Section~4.1), a rule that cannot be checked because the candidate left the field blank is recorded as
+\emph{unverified} rather than failed. The team creator chooses whether unverified candidates are excluded
+(the default, since the rule asks for the requirement to be satisfied) or ranked with a visible flag.
+
+
+% >>> INSERT after the bullet list of features in Section 4.4 ------------------
+With several vacant roles, $f_{\text{role}}$ uses the best match; a candidate who states no roles receives~0,
+flagged. The team slot set $A_T$ is computed from members who have stated their availability. In
+$f_{\text{work}}$, $H_{\max}=39$ (the form allows 1--40 hours per week); a component the team does not state is
+left out of the mean, and a component the candidate does not state receives a flagged neutral value of 0.5,
+mirroring the treatment of availability.
+
+\paragraph{Omitted features.} A feature that is undefined for every candidate in a request is dropped for that
+request and its weight is redistributed proportionally, $w'_k = w_k / \sum_{j \in K_{\text{active}}} w_j$. This
+applies to $f_{\text{gap}}$ when all requirements are covered, to $f_{\text{role}}$ when the team lists no vacant
+role, to $f_{\text{avail}}$ when the team does not work synchronously or no member has stated availability, and
+to $f_{\text{work}}$ when the team states neither hours nor working mode. Remaining ties are broken by candidate
+identifier, so rankings are deterministic.
+
+
+% >>> INSERT at the end of the "Metrics" paragraph in Section 4.6 ----------------
+NDCG@5 uses linear gain and is undefined (and the scenario excluded from the average) when every judged
+candidate is rated~0; the ideal ordering uses judged \emph{eligible} candidates only, and unjudged candidates
+are skipped rather than scored as~0. Precision@5 divides by $\min(5, n)$, where $n$ is the number of judged
+candidates ranked. A soft-constraint violation is a top-five candidate with zero shared slots (when shared
+availability is preferred), an online-versus-offline working-mode conflict, or stated role preferences that match
+no vacant role. Scenarios are split 50/50 into development and test sets with a recorded seed, and calibration
+searches the weight simplex in steps of 0.1.
+
+
+% >>> In Section 5.3 / Scenario A of the OLD text (if kept anywhere), replace
+% "Under M3 they may rank similarly" with "Under M3 they may score similarly".
+
+
+% >>> REPLACE Section 5 entirely (including the planned Tables 2 and 3) --------
+\section{Implementation and Simulation Study}
+
+The human-judgment evaluation of Section~4.6 has not yet been run. This section describes the implementation
+and reports a simulation study restricted to quantities that do not depend on human judgments, so that synthetic
+data cannot make the method look better than it is.
+
+\subsection{Implementation}
+
+Assembl is implemented as a web platform. A Python (FastAPI) back end holds the ranking engine, which applies the
+eligibility rules and computes the five features and the score exactly as defined in Section~4, together with
+the explanation for each candidate. It stores profiles, projects and teams in MongoDB, caches sentence
+embeddings keyed by model and profile text, and delivers invitations and team messages in real time. A React
+front end lets students build profiles, create teams with requirements and rules, view ranked candidates with
+their explanations, compare two candidates feature by feature, and invite them. When a member joins or leaves,
+coverage is recomputed and the ranking refreshed, as described in Section~4.4. The same engine is used by the
+offline evaluation pipeline, which implements all methods and metrics of Section~4.6.
+
+\subsection{Synthetic scenarios and analysis}
+
+We generated 60 synthetic scenarios from 12 base projects (for example a placement-preparation platform, a
+health hackathon, a campus IoT system and a code-mixed NLP paper), each with five team variants: 24 scenarios have
+a single existing member and 36 have two or three. Variants differ in synchronous work, allowed years of study and
+a mandatory skill. Each scenario has a pool of 24 synthetic students drawn from ten skill archetypes. Profiles are
+deliberately imperfect: about 20\% omit availability, and some omit hours, working mode or roles. In the
+mandatory-skill variants the generator ensures that at least a quarter of the pool states the mandatory skill at
+the desired level, as students who apply to such a team usually would; the rule then removes the others, leaving
+six eligible candidates. After the eligibility filter, the mean pool contains 19.5 candidates.
+
+All Assembl variants use the initial weights of Section~4.4; ablations renormalise the remaining initial
+weights. No weights are calibrated, because the only judgments available for synthetic data would be simulated,
+and calibrating on simulated judgments would make any comparison circular. For the same reason we do not report
+NDCG@5 or Precision@5 here. Each measure is averaged over the 60 scenarios and reported with a 95\% percentile
+bootstrap confidence interval (10{,}000 resamples of scenarios). Paired comparisons use the two-sided Wilcoxon
+signed-rank test on per-scenario values, with the matched-pairs rank-biserial correlation~$r$ as effect size.
+
+\subsection{Results}
+
+% Tables 2, 3 and 4 (generated): paste paper/tables.tex here, or
+\input{tables}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/figure3_label_free.pdf}
+\caption{Label-free comparison on 60 synthetic scenarios: (a) mean skill coverage added by the top five
+candidates, (b) share of top-five candidates conflicting with a preferred team condition, and (c) rank
+correlation before and after a change in team membership. Whiskers show 95\% bootstrap confidence intervals.}
+\label{fig:results}
+\end{figure}
+
+Table~\ref{tab:simulation} and Figure~\ref{fig:results} summarise the comparison; Table~\ref{tab:paired} gives the
+paired tests.
+
+\paragraph{Coverage added by recommendations.} Adding skill-gap contribution to semantic matching (M4) raises the
+mean coverage added by the top five from 0.107 [0.086, 0.129] to 0.146 [0.124, 0.169], an increase of 36\%. The
+paired difference is $+0.039$ [0.030, 0.049] (Wilcoxon $W = 0$, $p < 0.001$, $n = 60$, 42 non-zero differences,
+$r = 1.00$): in no scenario does M4 add less coverage than M3. M4 also exceeds TF-IDF (0.117). Skill overlap (M1)
+reaches 0.143 [0.121, 0.166], with intervals that overlap M4's, so we do not claim a difference between them on
+this measure; counting listed requirements correlates with coverage when teams are small, but M1 also rewards
+candidates who repeat skills the team already has and ignores the team entirely.
+
+\paragraph{Constraint conflicts.} Every method ranks the same filtered pool, so mandatory violations are zero
+throughout. Soft conflicts are a different matter: M1--M4 place a candidate who conflicts with a preferred
+condition in 54.7--57.3\% of top-five positions, whereas the full method lowers this to 37.3\% [31.7, 43.3], a
+paired reduction of 17.7 percentage points against M4 [13.3, 22.3] ($p < 0.001$). The ablations
+(Table~\ref{tab:ablation}) show that vacant-role fit accounts for most of this reduction (54.0\% without it) and
+that skill-gap contribution accounts for most of the added coverage (0.105 without it). The full method trades a
+little coverage for far fewer conflicts ($-0.012$ [$-0.017$, $-0.007$] against M4, $p < 0.001$); how a team values
+that trade-off is what calibration against human judgments should settle.
+
+\paragraph{Response time.} Ranking one request with the full method, including eligibility, features and
+explanations, takes a median of 3.2~ms once embeddings are cached; encoding a project and a pool of about 20
+profiles from scratch takes 280~ms (CPU only, AMD Ryzen laptop, Python~3.10). Timings depend on machine load and
+are indicative only.
+
+\subsection{Behavioural checks}
+
+\paragraph{Changed membership.} For each scenario we replaced one existing member with a student covering the
+team's weakest requirement, kept the project and candidates fixed, and compared rankings over candidates eligible
+under both teams (60 scenarios). As intended, M1--M3 produce identical rankings ($\tau = 1.00$), while M4 and M5
+reorder candidates towards the new gaps ($\tau = 0.92$ [0.90, 0.95] and $0.93$ [0.90, 0.95]).
+
+\paragraph{Already-covered requirements.} Adding a member who covers every requirement made $f_{\text{gap}}$
+undefined in all 60 scenarios; the feature was dropped, the remaining weights renormalised, and every eligible
+candidate was still ranked.
+
+\paragraph{Inconsistent skill labels.} Rewriting every skill with a known spelling variant (for example
+``nodejs'' for Node.js) left all 60 rankings unchanged, while distinct technologies such as React and React
+Native remained separate.
+
+\subsection{Illustrative case: Scenario A}
+
+We reproduced Scenario~A in the running system. The team (a frontend developer and an ML developer) covers 36\% of
+its importance-weighted requirements; REST API development and PostgreSQL are essential and uncovered. Candidate~X
+(an experienced React developer) and candidate~Y (Node.js, REST APIs, PostgreSQL) score similarly on semantic
+relevance (0.52 and 0.57), and a designer, Z, scores 0.29. Y would raise coverage to 91\% ($G = 0.545$,
+$f_{\text{gap}} = 0.86$), Z to 45\%, and X adds nothing ($G = 0$). Table~\ref{tab:scenarioA} shows how each method
+ranks them. Every method places Y first, but the team-blind methods barely separate Y from X (by 0.04 under M3) and
+rank X second; Assembl separates them by 0.46 and ranks X last, below the designer who closes a smaller gap.
+Figure~\ref{fig:card} shows the recommendation card for Y.
+
+\begin{table}[t]
+\centering
+\caption{Scenario A: rank (and score) of the three candidates under each method. The pool contains three
+candidates; scores are not comparable across methods.}
+\label{tab:scenarioA}
+\small
+\begin{tabular}{lccc}
+\hline
+Method & Candidate Y & Candidate X & Candidate Z \\
+\hline
+M1 Skill overlap & 1 (0.545) & 2 (0.182) & 3 (0.091) \\
+M2 TF-IDF & 1 (0.338) & 2 (0.255) & 3 (0.130) \\
+M3 Semantic only & 1 (0.566) & 2 (0.523) & 3 (0.291) \\
+M4 Semantic + skill gap & 1 (0.723) & 2 (0.241) & 3 (0.211) \\
+M5 Full Assembl & 1 (0.817) & 3 (0.357) & 2 (0.432) \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/figure2_recommendation_card.png}
+\caption{Recommendation card for candidate Y in Scenario A, as produced by the system. The table decomposes the
+score into value $\times$ weight per feature; the panels list the requirements Y would cover, those still open,
+shared slots, commitment and missing information. The people are fictional.}
+\label{fig:card}
+\end{figure}
+
+\subsection{What the simulation does not show}
+
+Synthetic profiles and the absence of human judgments limit these results to what each method
+\emph{recommends}. They do not show that students would judge the team-aware rankings more suitable
+(RQ1--RQ3), and in particular they say nothing about the value of semantic similarity, which matters only to the
+extent that people find topically related candidates more suitable. Those questions require the evaluation
+protocol of Section~4.6, which the implementation already supports end to end: anonymised rating packets, rater
+accounts, Krippendorff's $\alpha$, leakage-aware splits, calibration on development scenarios only, and paired
+Wilcoxon tests on per-scenario NDCG@5.
+
+
+% >>> KEEP Scenarios B and C of the old Section 5.3 as an illustrative subsection
+% (replace "marked essential" with "marked mandatory" in Scenario B), or drop them for space.
+
+
+% >>> REPLACE the first sentence of the last paragraph of Section 6.1 ------------
+% ("We expect the team-aware variants to be most useful ... but this expectation remains to be tested.")
+The simulation study shows that the team-aware variants respond to team composition as designed and recommend
+candidates who add more of what the team lacks; whether students judge those candidates more suitable remains to
+be tested.
+
+
+% >>> ADD to Section 6.2 (Limitations) -------------------------------------------
+The results in Section~5 come from synthetic scenarios generated by the authors, so they reflect the
+assumptions built into the generator, including the share of applicants who state a mandatory skill; real
+profiles and real team needs may differ in distribution. The study reports only label-free measures and uses the
+initial weights, so it neither tests agreement with human judgments nor validates the weights. With real data,
+mandatory rules may still empty a candidate pool when students leave fields blank, and the default of excluding
+unverified candidates may need to be revisited.
+
+
+% >>> REPLACE the first sentence of Section 6.3 (Future Work) --------------------
+The immediate next step is the human-judgment evaluation of Section~4.6 at one college, which will answer
+RQ1--RQ3 and calibrate the weights.
+
+
+% >>> REPLACE the last paragraph of Section 6.3 -----------------------------------
+This paper has presented Assembl, a framework and working system that helps a student team of any size find its
+remaining members, a label-free simulation study of its behaviour, and a protocol for testing it with students.
+Its value depends on that evaluation, which will show whether accounting for a team's unmet requirements and
+practical constraints produces recommendations that students judge more suitable than project matching alone.
+
+
+% >>> REPLACE reference [12] (adds the DOI) ----------------------------------------
+% I. Palomares, C. Porcel, L. Pizzato, I. Guy, and E. Herrera-Viedma, "Reciprocal recommender systems: Analysis
+% of state-of-art literature, challenges and opportunities towards social recommendation," Information Fusion,
+% vol. 69, pp. 103--127, 2021, doi: 10.1016/j.inffus.2020.12.001.

@@ -72,6 +72,21 @@ def cmd_pool(a) -> None:
     print(f"wrote judging packets (rater view) and keys (coordinator only) for {len(scenarios)} scenarios to {out}")
 
 
+def cmd_simulate(a) -> None:
+    from datetime import datetime, timezone
+
+    from .simulation import figure3, latex_tables, run_simulation
+
+    scenarios = load_scenarios([Path(p) for p in a.scenarios])
+    sim = run_simulation(scenarios, Evaluator(_encoder(a.encoder)))
+    out = Path(a.out) / ("simulation_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "simulation.json").write_text(json.dumps(sim, indent=1, default=str), encoding="utf-8")
+    (out / "tables.tex").write_text(latex_tables(sim), encoding="utf-8")
+    figs = figure3(sim, str(out / "figure3_label_free"))
+    print(f"wrote {out / 'simulation.json'}, {out / 'tables.tex'}, " + ", ".join(figs))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="assembl-research")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -96,6 +111,11 @@ def main(argv: list[str] | None = None) -> None:
     po.add_argument("--extra", type=int, default=3)
     po.add_argument("--encoder", choices=["sbert", "hashing"])
     po.set_defaults(fn=cmd_pool)
+    si = sub.add_parser("simulate", help="label-free simulation study (no suitability judgments) + LaTeX tables + Figure 3")
+    si.add_argument("--scenarios", nargs="+", required=True)
+    si.add_argument("--out", required=True)
+    si.add_argument("--encoder", choices=["sbert", "hashing"])
+    si.set_defaults(fn=cmd_simulate)
     a = p.parse_args(argv)
     a.fn(a)
 

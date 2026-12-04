@@ -149,6 +149,7 @@ def changed_membership(scenarios: list[Scenario], semantic_fn: SemanticFn, m5_we
     Team-independent methods (M1-M3) must produce identical rankings (tau = 1)
     over candidates eligible under both teams; M4/M5 may change."""
     per_method: dict[str, list[float]] = {m: [] for m in METHODS}
+    per_scenario: dict[str, dict[str, float]] = {m: {} for m in METHODS}
     integrity_failures: list[str] = []
     for s in scenarios:
         base_cov = {r.skill: 0 for r in s.project.requirements}
@@ -172,11 +173,13 @@ def changed_membership(scenarios: list[Scenario], semantic_fn: SemanticFn, m5_we
             tau = kendall_tau(ra[m], rb[m])
             if tau is not None:
                 per_method[m].append(tau)
+                per_scenario[m][s.scenario_id] = tau
         if any(ra[m] != rb[m] for m in ("M1", "M2", "M3")):
             integrity_failures.append(s.scenario_id)
     return {
         "per_method_mean_kendall_tau": {m: (sum(v) / len(v) if v else None) for m, v in per_method.items()},
         "n": {m: len(v) for m, v in per_method.items()},
+        "per_scenario_tau": per_scenario,
         "team_independent_methods_unchanged": not integrity_failures,
         "integrity_failures": integrity_failures,
     }

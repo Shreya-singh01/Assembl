@@ -155,6 +155,23 @@ def _simulated_rating(rng: random.Random, project: dict, team: list[dict], cand:
     return int(min(3, max(0, round(u))))
 
 
+def _ensure_qualified(rng: random.Random, pool: list[dict[str, Any]], req: dict[str, Any], minimum: int) -> list[dict[str, Any]]:
+    """For a mandatory-skill variant, make sure at least ``minimum`` candidates state
+    the skill at the desired level. Students who apply to a team that requires a
+    skill usually have it; a purely random pool left every candidate excluded.
+    Profiles are copied, so the change never leaks into other scenarios."""
+    skill, desired = req["skill"], req["desired_proficiency"]
+    qualified = [c for c in pool if c["skills"].get(skill, 0) >= desired]
+    if len(qualified) >= minimum:
+        return pool
+    others = [i for i, c in enumerate(pool) if c["skills"].get(skill, 0) < desired]
+    out = list(pool)
+    for i in rng.sample(others, minimum - len(qualified)):
+        c = out[i]
+        out[i] = {**c, "skills": {**c["skills"], skill: rng.randint(desired, 4)}}
+    return out
+
+
 def generate(seed: int = 42, per_project: int = 5, pool_size: int = 24, population: int = 160,
              simulate_judgments: bool = True, raters: int = 3) -> list[dict[str, Any]]:
     rng = random.Random(seed)
@@ -203,6 +220,8 @@ def generate(seed: int = 42, per_project: int = 5, pool_size: int = 24, populati
             member_ids = {m["user_id"] for m in team}
             pool = rng.sample([p for p in people if p["user_id"] not in member_ids and p["user_id"] not in used_as_member],
                               pool_size)
+            if v == 4:
+                pool = _ensure_qualified(rng, pool, reqs[0], minimum=max(3, pool_size // 4))
             sid = f"SYN-{bp['id']}-{v + 1}"
             scen: dict[str, Any] = {
                 "scenario_id": sid,

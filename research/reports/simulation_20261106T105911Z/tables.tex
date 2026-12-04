@@ -1,0 +1,53 @@
+\begin{table}[t]
+\centering
+\caption{Label-free results on 60 synthetic scenarios (top five per method), mean with 95\% bootstrap confidence interval over scenarios ($n=60$; for $\tau$, $n=60$). Kendall's $\tau$ compares rankings before and after a change in team membership; 1.00 means the ranking ignores the team. NDCG@5 and Precision@5 require human judgments and are not reported.}
+\label{tab:simulation}
+\small
+\begin{tabular}{lccccc}
+\hline
+Method & Added skill & Soft constraint & Mandatory & Kendall's $\tau$ & Median ranking \\
+ & coverage@5 & violations (\%) & violations & (changed team) & time (ms) \\
+\hline
+M1 Skill overlap & 0.143 {\scriptsize[0.121, 0.166]} & 57.3 {\scriptsize[51.0, 63.3]} & 0 & 1.00 {\scriptsize[1.00, 1.00]} & 0.10 \\
+M2 TF-IDF & 0.117 {\scriptsize[0.097, 0.139]} & 54.7 {\scriptsize[48.3, 61.0]} & 0 & 1.00 {\scriptsize[1.00, 1.00]} & 4.18 \\
+M3 Semantic only & 0.107 {\scriptsize[0.086, 0.129]} & 54.7 {\scriptsize[48.3, 61.0]} & 0 & 1.00 {\scriptsize[1.00, 1.00]} & 0.04 \\
+M4 Semantic + skill gap & 0.146 {\scriptsize[0.124, 0.169]} & 55.0 {\scriptsize[49.0, 61.0]} & 0 & 0.92 {\scriptsize[0.90, 0.95]} & 3.28 \\
+M5 Full Assembl & 0.134 {\scriptsize[0.113, 0.156]} & 37.3 {\scriptsize[31.7, 43.3]} & 0 & 0.93 {\scriptsize[0.90, 0.95]} & 3.21 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Ablations on the same synthetic scenarios, mean with 95\% bootstrap confidence interval. Each variant removes one feature and renormalises the paper's initial weights; no weights are calibrated.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lccc}
+\hline
+Variant & Added skill coverage@5 & Soft constraint violations (\%) & Mandatory violations \\
+\hline
+M5 & 0.134 {\scriptsize[0.113, 0.156]} & 37.3 {\scriptsize[31.7, 43.3]} & 0 \\
+M5 without sem & 0.129 {\scriptsize[0.108, 0.151]} & 35.0 {\scriptsize[29.0, 41.0]} & 0 \\
+M5 without gap & 0.105 {\scriptsize[0.086, 0.125]} & 31.3 {\scriptsize[25.3, 37.3]} & 0 \\
+M5 without role & 0.141 {\scriptsize[0.119, 0.163]} & 54.0 {\scriptsize[48.0, 60.0]} & 0 \\
+M5 without avail & 0.133 {\scriptsize[0.113, 0.155]} & 37.0 {\scriptsize[31.3, 43.0]} & 0 \\
+M5 without work & 0.133 {\scriptsize[0.112, 0.155]} & 37.0 {\scriptsize[31.3, 43.0]} & 0 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Paired comparisons over scenarios (difference = second method $-$ first). Wilcoxon signed-rank test (two-sided, zero differences dropped); $r$ is the matched-pairs rank-biserial correlation; the mean difference is shown with its 95\% bootstrap confidence interval (violations in percentage points).}
+\label{tab:paired}
+\small
+\begin{tabular}{llccccc}
+\hline
+Comparison & Measure & $n$ & Mean difference & $r$ & $W$ & $p$ \\
+\hline
+M3 vs M4 & added coverage@5 & 60 & 0.039 {\scriptsize[0.030, 0.049]} & 1.00 & 0.0 & $<$0.001 \\
+M4 vs M5 & added coverage@5 & 60 & -0.012 {\scriptsize[-0.017, -0.007]} & -1.00 & 0.0 & $<$0.001 \\
+M4 vs M5 & soft violations@5 & 60 & -17.7 {\scriptsize[-22.3, -13.3]} & -1.00 & 0.0 & $<$0.001 \\
+\hline
+\end{tabular}
+\end{table}

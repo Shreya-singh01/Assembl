@@ -91,3 +91,17 @@ def kendall_tau(order_a: Sequence[str], order_b: Sequence[str]) -> float | None:
     pos_b = {c: i for i, c in enumerate(order_b)}
     tau = sps.kendalltau(list(range(len(common))), [pos_b[c] for c in common]).statistic
     return float(tau)
+
+
+def bootstrap_ci(values: Sequence[float], n_resamples: int = 10_000, alpha: float = 0.05, seed: int = 2026) -> dict:
+    """Percentile bootstrap CI for the mean, resampling scenarios with replacement."""
+    import numpy as np
+
+    x = np.asarray([v for v in values if v is not None], dtype=float)
+    if x.size == 0:
+        return {"mean": None, "low": None, "high": None, "n": 0}
+    rng = np.random.default_rng(seed)
+    means = x[rng.integers(0, x.size, size=(n_resamples, x.size))].mean(axis=1)
+    return {"mean": float(x.mean()), "low": float(np.quantile(means, alpha / 2)),
+            "high": float(np.quantile(means, 1 - alpha / 2)), "n": int(x.size),
+            "resamples": n_resamples, "level": 1 - alpha}

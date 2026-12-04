@@ -69,3 +69,15 @@ def test_kendall_tau():
     assert kendall_tau(["a", "b", "c"], ["a", "b", "c"]) == pytest.approx(1.0)
     assert kendall_tau(["a", "b", "c"], ["c", "b", "a"]) == pytest.approx(-1.0)
     assert kendall_tau(["a"], ["a"]) is None
+
+
+def test_bootstrap_ci_brackets_the_mean_and_is_reproducible():
+    from app.research.stats import bootstrap_ci
+
+    vals = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+    a, b = bootstrap_ci(vals), bootstrap_ci(vals)
+    assert a == b
+    assert a["mean"] == pytest.approx(0.45)
+    assert a["low"] < a["mean"] < a["high"]
+    assert bootstrap_ci([0.3] * 5)["low"] == bootstrap_ci([0.3] * 5)["high"] == pytest.approx(0.3)
+    assert bootstrap_ci([])["mean"] is None
