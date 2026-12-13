@@ -24,7 +24,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.core.errors import bad_request, conflict, forbidden, not_found, oid
 from app.services import experiment, messaging
-from app.services.auth import now, user_brief
+from app.services.auth import no_login_reason, now, user_brief
 from app.services.profiles import is_discoverable
 from app.services.projects import expire_pending_invitations, get_project_for, is_member, users_by_id
 from app.websocket.notifier import Notifier
@@ -71,11 +71,11 @@ async def invite(db, notifier: Notifier, owner: dict, project_id: str, candidate
     if project["owner_id"] != owner["_id"]:
         raise forbidden("Only the project creator can send invitations")
     cand = oid(candidate_id, "Student")
-    target = await db.users.find_one({"_id": cand}, {"_id": 1, "source": 1})
+    target = await db.users.find_one({"_id": cand}, {"_id": 1, "source": 1, "password_hash": 1})
     if cand == owner["_id"] or not target or not await is_discoverable(db, cand):
         raise not_found("Student")
-    if target.get("source") == "intake":
-        raise conflict("This student joined through the study form and has no account yet, so they can't be invited")
+    if reason := no_login_reason(target):
+        raise conflict(reason)
     doc = await _create(db, project, "invite", owner["_id"], cand, role, message)
     await notifier.to_users([cand], "invitation:new", {"id": str(doc["_id"]), "project_id": project_id})
     return doc
@@ -93,6 +93,9 @@ async def request_to_join(db, notifier: Notifier, user: dict, project_id: str, r
     project = await get_project_for(db, project_id, user)
     if project.get("visibility") != "public":
         raise not_found("Project")
+    owner = await db.users.find_one({"_id": project["owner_id"]}, {"source": 1, "password_hash": 1})
+    if owner and no_login_reason(owner):
+        raise conflict("This is a demo team (synthetic data), so it can't take join requests")
     doc = await _create(db, project, "request", user["_id"], user["_id"], role, message)
     await notifier.to_users([project["owner_id"]], "invitation:new", {"id": str(doc["_id"]), "project_id": project_id})
     return doc

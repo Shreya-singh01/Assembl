@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.api.deps import CurrentUser, Db, SettingsDep
+from app.core.admins import DEMO_DOMAIN_SUFFIX
 from app.core.config import Settings
 from app.schemas.auth import (
     AccountUpdateIn,
@@ -75,6 +76,8 @@ async def login(data: LoginIn, request: Request, response: Response, db: Db, set
     if not await request.app.state.rate_limiter.hit(key, settings.login_rate_limit, settings.login_rate_window_s):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many login attempts; wait a few minutes")
     user = await svc.authenticate(db, data.email, data.password)
+    if user and settings.environment == "production" and user["email"].endswith(DEMO_DOMAIN_SUFFIX):
+        user = None  # synthetic accounts share a password published in the repository
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect e-mail or password")
     # rotate: a fresh session id on every login (prevents session fixation)

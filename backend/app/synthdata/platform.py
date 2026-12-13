@@ -546,3 +546,17 @@ async def summary(db) -> dict[str, Any]:
         "embeddings_cached": await db.embeddings.count_documents({"user_id": {"$in": ids}}),
         "research_scenarios_synthetic": await db.research_scenarios.count_documents({"provenance": "synthetic"}),
     }
+
+
+async def lock(db) -> dict[str, int]:
+    """Synthetic accounts can no longer sign in (no password), lose staff roles, and are signed out.
+    Their profiles and projects stay, so a database shared with real students still looks populated."""
+    demo = {"email": {"$regex": f"@{re.escape(DEMO_DOMAIN)}$"}}
+    ids = [u["_id"] async for u in db.users.find(demo, {"_id": 1})]
+    res = await db.users.update_many(demo, {"$set": {"password_hash": None, "role": "student", "locked": True}})
+    sessions = await db.sessions.delete_many({"user_id": {"$in": ids}})
+    pending = await db.invitations.update_many({"status": "pending", "$or": [{"from_user": {"$in": ids}},
+                                                                             {"candidate_id": {"$in": ids}}]},
+                                               {"$set": {"status": "cancelled", "reason": "demo data locked"}})
+    return {"synthetic_accounts_locked": res.modified_count, "sessions_removed": sessions.deleted_count,
+            "pending_invitations_cancelled": pending.modified_count}

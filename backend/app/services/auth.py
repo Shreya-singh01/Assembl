@@ -25,6 +25,17 @@ class UnclaimedProfile(Exception):
         self.user = user
 
 
+NO_LOGIN_DEMO = "This is a demo profile (synthetic data), so it can't be contacted"
+NO_LOGIN_STUDY = "This student joined through the study form and has no account yet, so they can't be contacted"
+
+
+def no_login_reason(user: dict) -> str | None:
+    """Why a user can't be invited, messaged or asked to join (they cannot sign in to answer), or None."""
+    if user.get("password_hash"):
+        return None
+    return NO_LOGIN_STUDY if user.get("source") == "intake" else NO_LOGIN_DEMO
+
+
 def is_unclaimed(user: dict) -> bool:
     """A profile published from the study form whose owner has not set a password yet."""
     return user.get("source") == "intake" and not user.get("password_hash")

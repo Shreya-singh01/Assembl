@@ -69,7 +69,10 @@ async def liveness():
 @health.get("/ready")
 async def readiness(request: Request):
     state = request.app.state
-    checks = {"database": False, "encoder": state.encoder.model_id,
+    checks = {"database": False, "environment": state.settings.environment,
+              # false = in-memory mock: every restart/redeploy wipes all accounts and sessions
+              "persistent_database": not state.settings.mongodb_url.startswith("memory://"),
+              "encoder": state.encoder.model_id,
               "encoder_loaded": getattr(state.encoder, "loaded", True)}
     try:
         await state.db.command("ping")

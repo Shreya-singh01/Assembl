@@ -208,3 +208,14 @@ describe("e-mail links and account recovery", () => {
     expect(f.mock.calls.some(([u]) => String(u).endsWith("/auth/resend-verification"))).toBe(true);
   });
 });
+
+describe("expired session", () => {
+  it("returns to the sign-in page when the server says the session is gone", async () => {
+    mockFetch((url) => {
+      if (url.endsWith("/auth/me")) return { status: 200, body: { user: USER, csrf_token: "t" } };
+      return { status: 401, body: { detail: "Not signed in" } };
+    });
+    renderAt("/dashboard");
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+});

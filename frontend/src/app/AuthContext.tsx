@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ApiError, setCsrfToken } from "../api/client";
+import { api, ApiError, setCsrfToken, setUnauthorizedHandler } from "../api/client";
 import type { User } from "../api/types";
 
 export interface SessionResponse {
@@ -40,6 +40,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
       } else throw e;
     }
+  }, []);
+
+  useEffect(() => {
+    // session ended on the server: drop the local user so protected pages redirect to sign-in
+    setUnauthorizedHandler(() => {
+      setCsrfToken(null);
+      setUser(null);
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -75,6 +76,11 @@ class Settings(BaseSettings):
 
     def check_production(self) -> list[str]:
         problems = []
+        if os.environ.get("RENDER"):  # set automatically on every Render service
+            if self.environment != "production":
+                problems.append("ENVIRONMENT=production must be set on Render")
+            if self.mongodb_url.startswith("memory://"):
+                problems.append("MONGODB_URL is not set on Render: the in-memory database loses every account on restart")
         if self.environment == "production":
             if not self.cookie_secure:
                 problems.append("COOKIE_SECURE must be true in production")

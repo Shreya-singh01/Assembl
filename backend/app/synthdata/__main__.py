@@ -4,6 +4,9 @@
     python -m app.synthdata verify    rank every synthetic project and check each case behaves as designed
     python -m app.synthdata summary   counts of what is in the database
     python -m app.synthdata clear     delete every synthetic record (and nothing else)
+    python -m app.synthdata lock      make synthetic accounts unable to sign in and drop their admin/rater roles
+                                      (run before real students use this database; their projects and
+                                      profiles stay visible, but can't be invited, messaged or joined)
 
 Refuses to write synthetic data into a database named "assembl" (reserved for
 real students) unless --allow-real-db is given, and never runs in production.
@@ -36,7 +39,7 @@ def _guard(settings, allow_real: bool) -> None:
 
 async def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m app.synthdata")
-    ap.add_argument("command", choices=["load", "verify", "summary", "clear"])
+    ap.add_argument("command", choices=["load", "verify", "summary", "clear", "lock"])
     ap.add_argument("--students", type=int, default=300)
     ap.add_argument("--projects", type=int, default=40)
     ap.add_argument("--seed", type=int, default=11)
@@ -56,7 +59,9 @@ async def main(argv: list[str] | None = None) -> None:
         await ensure_indexes(db, memory=is_memory_client(client))
         encoder = build_encoder(a.encoder or s.embedding_backend, s.embedding_model)
 
-        if a.command == "clear":
+        if a.command == "lock":
+            print(json.dumps(await platform.lock(db), indent=1))
+        elif a.command == "clear":
             print(json.dumps(await platform.clear(db), indent=1))
         elif a.command == "summary":
             print(json.dumps(await platform.summary(db), indent=1, default=str))

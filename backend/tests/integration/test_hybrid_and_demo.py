@@ -111,3 +111,48 @@ async def test_published_respondents_are_ranked_but_cannot_log_in_or_be_contacte
     assert out["demo_profile"] == 1
     assert await db.users.count_documents({"_id": study["_id"]}) == 0
     assert await db.profiles.count_documents({"_id": ObjectId(study["_id"])}) == 0
+
+
+async def test_locked_synthetic_accounts_cannot_be_contacted(make_client, db):
+    """`python -m app.synthdata lock`: synthetic profiles and projects stay visible, but nobody can sign in as
+    them, and real users can't invite, message or ask to join them (nobody would ever answer)."""
+    from bson import ObjectId
+
+    from app.synthdata import DEMO_DOMAIN
+    from app.synthdata.platform import lock
+    from tests.integration.conftest import profile, project_payload
+
+    demo = await make_client().register("demo_owner", email=f"demo_owner@{DEMO_DOMAIN}")
+    await demo.put("/api/v1/profiles/me", profile({"React": 3}))
+    project = (await demo.post("/api/v1/projects", project_payload())).json()
+    real = await make_client().register("asha")
+    await real.put("/api/v1/profiles/me", profile({"Python": 3}))
+    mine = (await real.post("/api/v1/projects", project_payload(title="Real team project"))).json()
+
+    stats = await lock(db)
+    assert stats["synthetic_accounts_locked"] == 1 and stats["sessions_removed"] >= 1
+    assert (await demo.get("/api/v1/auth/me")).status_code == 401
+    r = await make_client().post("/api/v1/auth/login", {"email": f"demo_owner@{DEMO_DOMAIN}", "password": "correct horse battery"})
+    assert r.status_code == 401
+    assert (await db.users.find_one({"_id": ObjectId(demo.user["id"])}))["role"] == "student"
+
+    assert (await real.get(f"/api/v1/projects/{project['id']}")).status_code == 200     # still visible
+    r = await real.post(f"/api/v1/projects/{project['id']}/join-requests", {"message": "hi"})
+    assert r.status_code == 409 and "demo" in r.json()["detail"]
+    r = await real.post(f"/api/v1/projects/{mine['id']}/invitations", {"candidate_id": demo.user["id"]})
+    assert r.status_code == 409 and "demo" in r.json()["detail"]
+    r = await real.post("/api/v1/conversations", {"user_id": demo.user["id"]})
+    assert r.status_code == 409
+
+
+async def test_production_refuses_demo_logins(make_client, app_and_db):
+    from app.synthdata import DEMO_DOMAIN
+
+    c = make_client()
+    r = await c.post("/api/v1/auth/register", {"email": f"x@{DEMO_DOMAIN}", "password": "correct horse battery",
+                                               "display_name": "X", "handle": "xdemo", "accept_terms": True})
+    assert r.status_code == 201
+    api = app_and_db[0].fastapi
+    api.state.settings = api.state.settings.model_copy(update={"environment": "production"})
+    r = await make_client().post("/api/v1/auth/login", {"email": f"x@{DEMO_DOMAIN}", "password": "correct horse battery"})
+    assert r.status_code == 401

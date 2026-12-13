@@ -11,6 +11,14 @@ export function setCsrfToken(token: string | null) {
   csrfToken = token;
 }
 
+// Called when the server says the session is gone (expired, signed out elsewhere,
+// or ended by a password reset/change), so the app can return to the sign-in page.
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(fn: (() => void) | null) {
+  onUnauthorized = fn;
+}
+
 export class ApiError extends Error {
   status: number;
   fieldErrors: { loc: string[]; msg: string }[];
@@ -52,6 +60,8 @@ export async function request<T>(method: string, path: string, body?: unknown, q
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    // /auth/* answers 401 for wrong passwords too; those are shown in the form instead
+    if (res.status === 401 && !path.startsWith("/auth/")) onUnauthorized?.();
     const detail = data?.detail;
     const message =
       typeof detail === "string" ? detail : res.status === 429 ? "Too many requests; please wait a moment." : "Something went wrong";
