@@ -9,6 +9,7 @@ async def _setup(make_client):
     await ml.put("/api/v1/profiles/me", profile({"Machine Learning": 4, "Python": 3}, primary_roles=["ML"]))
     inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": ml.user["id"], "role": "ML"})).json()
     await ml.post(f"/api/v1/invitations/{inv['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{inv['id']}/add-to-team")
     return owner, ml, p
 
 
@@ -50,6 +51,7 @@ async def test_recommendations_refresh_after_membership_change(make_client):
     assert gain_before["ben"] > 0
     inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": be.user["id"]})).json()
     await be.post(f"/api/v1/invitations/{inv['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{inv['id']}/add-to-team")
     after = (await owner.get(f"/api/v1/projects/{p['id']}/recommendations")).json()
     assert after["team_coverage"]["complete"] is True
     assert "gap" in after["omitted_features"]

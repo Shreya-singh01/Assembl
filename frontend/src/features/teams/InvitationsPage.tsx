@@ -1,7 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import type { Invitation } from "../../api/types";
 import { useSocketEvent } from "../../app/SocketContext";
+import { useUnread } from "../../app/UnreadContext";
 import { EmptyState, LoadState } from "../../components/ui/Feedback";
 import { Card, PageHeader } from "../../components/ui/Display";
 import { useAsync } from "../../hooks/useAsync";
@@ -14,9 +15,15 @@ export function InvitationsPage() {
   useSocketEvent("invitation:new", refresh);
   useSocketEvent("invitation:update", refresh);
 
+  // Looking at the list counts as seeing it: clear the nav badge, and again whenever the list refreshes.
+  const { refreshInvitations } = useUnread();
+  useEffect(() => {
+    if (data) api.post("/invitations/seen").then(refreshInvitations).catch(() => undefined);
+  }, [data, refreshInvitations]);
+
   return (
     <div>
-      <PageHeader title="Invitations" subtitle="Invitations to you and requests to join teams you created arrive here. Accepting adds you to the team immediately if a place is still open." />
+      <PageHeader title="Invitations" subtitle="Invitations to you and requests to join teams you created arrive here. Accepting opens a one-to-one chat; the team's creator then decides whether to add the student to the team." />
       <div role="tablist" aria-label="Invitation box" className="mb-4 inline-flex rounded-md border border-line bg-paper-raised p-0.5">
         {(["received", "sent"] as const).map((b) => (
           <button

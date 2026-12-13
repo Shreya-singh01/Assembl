@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { VerifyEmailBanner } from "../features/auth/AccountEmailPages";
 import { useAuth } from "../app/AuthContext";
 import { useSocket } from "../app/SocketContext";
+import { UnreadProvider, useUnread } from "../app/UnreadContext";
 
 const nav = [
   { to: "/dashboard", label: "Dashboard" },
@@ -25,7 +26,37 @@ function Logo() {
   );
 }
 
+/** Green count shown beside a nav item ("Messages", "Invitations") while something needs attention. */
+function UnreadBadge({ kind, floating = false }: { kind: "messages" | "invitations" | "all"; floating?: boolean }) {
+  const { total: messages, invitations } = useUnread();
+  const total = kind === "messages" ? messages : kind === "invitations" ? invitations : messages + invitations;
+  if (total <= 0) return null;
+  const label =
+    kind === "messages"
+      ? `${total} unread message${total === 1 ? "" : "s"}`
+      : kind === "invitations"
+        ? `${total} new invitation${total === 1 ? "" : "s"}`
+        : `${total} new notification${total === 1 ? "" : "s"}`;
+  return (
+    <span
+      className={`${floating ? "absolute -right-1 -top-1" : "ml-1.5"} inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-semibold leading-none text-white`}
+      title={label}
+      aria-label={label}
+    >
+      {total > 99 ? "99+" : total}
+    </span>
+  );
+}
+
 export function AppLayout() {
+  return (
+    <UnreadProvider>
+      <AppShell />
+    </UnreadProvider>
+  );
+}
+
+function AppShell() {
   const { user, logout } = useAuth();
   const { connected } = useSocket();
   const navigate = useNavigate();
@@ -44,8 +75,10 @@ export function AppLayout() {
           <Logo />
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {nav.map((n) => (
-              <NavLink key={n.to} to={n.to} className={linkClass}>
+              <NavLink key={n.to} to={n.to} className={(s) => `${linkClass(s)} inline-flex items-center`}>
                 {n.label}
+                {n.to === "/messages" && <UnreadBadge kind="messages" />}
+                {n.to === "/invitations" && <UnreadBadge kind="invitations" />}
               </NavLink>
             ))}
           </nav>
@@ -68,8 +101,9 @@ export function AppLayout() {
               Sign out
             </button>
           </div>
-          <button className="rounded p-2 md:hidden" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)}>
+          <button className="relative rounded p-2 md:hidden" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)}>
             <span className="sr-only">Menu</span>
+            <UnreadBadge kind="all" floating />
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
               <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.6" />
             </svg>
@@ -78,8 +112,10 @@ export function AppLayout() {
         {open && (
           <nav id="mobile-nav" aria-label="Mobile" className="border-t border-line px-4 py-2 md:hidden">
             {[...nav, { to: "/profile", label: "My profile" }, { to: "/settings", label: "Privacy & account" }].map((n) => (
-              <NavLink key={n.to} to={n.to} className={({ isActive }) => `block rounded px-2 py-2 text-sm ${isActive ? "bg-paper-sunk" : ""}`} onClick={() => setOpen(false)}>
+              <NavLink key={n.to} to={n.to} className={({ isActive }) => `flex items-center rounded px-2 py-2 text-sm ${isActive ? "bg-paper-sunk" : ""}`} onClick={() => setOpen(false)}>
                 {n.label}
+                {n.to === "/messages" && <UnreadBadge kind="messages" />}
+                {n.to === "/invitations" && <UnreadBadge kind="invitations" />}
               </NavLink>
             ))}
             <button className="block w-full rounded px-2 py-2 text-left text-sm" onClick={() => logout().then(() => navigate("/"))}>

@@ -4,6 +4,7 @@ import { api, errorMessage } from "../../api/client";
 import type { Conversation, Message } from "../../api/types";
 import { useAuth } from "../../app/AuthContext";
 import { useSocket, useSocketEvent } from "../../app/SocketContext";
+import { useUnread } from "../../app/UnreadContext";
 import { Button } from "../../components/ui/Button";
 import { Alert, EmptyState, LoadState } from "../../components/ui/Feedback";
 import { Badge, Card, PageHeader, timeAgo } from "../../components/ui/Display";
@@ -18,14 +19,19 @@ export function MessagesPage() {
   const convs = useAsync(() => api.get<Conversation[]>("/conversations"), []);
   const { reload } = convs;
   useSocketEvent("message:new", useCallback(() => reload(), [reload]));
+  // The conversation list reloads after a thread is marked read; keep the nav badge in step.
+  const { refresh: refreshUnread } = useUnread();
+  useEffect(() => {
+    if (convs.data) refreshUnread();
+  }, [convs.data, refreshUnread]);
 
   return (
     <div>
       <PageHeader title="Messages" subtitle="Only the people in a conversation can read it. You never need to share contact details to coordinate." />
       <LoadState loading={convs.loading && !convs.data} error={convs.error} onRetry={reload} />
       {convs.data && (
-        <div className="grid min-h-[28rem] gap-4 md:grid-cols-[18rem_1fr]">
-          <Card className={`overflow-hidden ${conversationId ? "hidden md:block" : ""}`}>
+        <div className="grid h-[calc(100dvh-16rem)] min-h-[24rem] gap-4 md:grid-cols-[18rem_1fr]">
+          <Card className={`min-h-0 overflow-y-auto ${conversationId ? "hidden md:block" : ""}`}>
             {convs.data.length === 0 ? (
               <div className="p-4">
                 <EmptyState title="No conversations yet">Message a student from their profile, or talk with your team in its team chat.</EmptyState>
@@ -71,7 +77,7 @@ function Thread({ id, conversation, onBack, onActivity }: { id: string; conversa
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [hasMore, setHasMore] = useState(false);
-  const bottom = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   const markRead = useCallback(() => {
     api.post(`/conversations/${id}/read`).then(onActivity).catch(() => undefined);
@@ -91,7 +97,8 @@ function Thread({ id, conversation, onBack, onActivity }: { id: string; conversa
   }, [id, markRead]);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: "end" });
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   useSocketEvent<Message>(
@@ -159,8 +166,8 @@ function Thread({ id, conversation, onBack, onActivity }: { id: string; conversa
   };
 
   return (
-    <Card className="flex min-h-[28rem] flex-col">
-      <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+    <Card className="flex min-h-0 flex-col overflow-hidden">
+      <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3">
         <button className="text-sm text-ink-soft md:hidden" onClick={onBack}>← Back</button>
         <div className="min-w-0">
           <h2 className="truncate font-semibold">{conversation?.title ?? "Conversation"}</h2>
@@ -168,7 +175,7 @@ function Thread({ id, conversation, onBack, onActivity }: { id: string; conversa
         </div>
         {!connected && <span className="ml-auto text-xs text-ink-faint">live updates offline — messages still send</span>}
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite" aria-label="Messages">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite" aria-label="Messages">
         {loading && <p className="text-sm text-ink-soft">Loading…</p>}
         {hasMore && <Button size="sm" variant="ghost" onClick={older}>Load older messages</Button>}
         {!loading && messages.length === 0 && <p className="text-sm text-ink-soft">No messages yet. Say hello.</p>}
@@ -186,10 +193,9 @@ function Thread({ id, conversation, onBack, onActivity }: { id: string; conversa
             />
           );
         })}
-        <div ref={bottom} />
       </div>
       {error && <div className="px-4"><Alert tone="error">{error}</Alert></div>}
-      <form onSubmit={send} className="flex gap-2 border-t border-line p-3">
+      <form onSubmit={send} className="flex shrink-0 gap-2 border-t border-line p-3">
         <label htmlFor="msg" className="sr-only">Message</label>
         <textarea
           id="msg"

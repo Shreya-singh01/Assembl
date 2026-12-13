@@ -84,6 +84,14 @@ async def test_invite_accept_updates_team_and_roles(make_client):
     assert (await owner.post(f"/api/v1/invitations/{inbox[0]['id']}/accept")).status_code == 403
     r = await s.post(f"/api/v1/invitations/{inbox[0]['id']}/accept")
     assert r.status_code == 200 and r.json()["status"] == "accepted"
+    # accepting only connects them: the team is unchanged until the creator adds the student
+    proj = (await owner.get(f"/api/v1/projects/{p['id']}")).json()
+    assert proj["open_positions"] == 3 and "Backend" in proj["vacant_roles"]
+    assert {m["handle"] for m in proj["members"]} == {"owner"}
+    assert (await s.post(f"/api/v1/invitations/{inbox[0]['id']}/add-to-team")).status_code == 403
+    r = await owner.post(f"/api/v1/invitations/{inbox[0]['id']}/add-to-team")
+    assert r.status_code == 200 and r.json()["status"] == "joined"
+    assert (await owner.post(f"/api/v1/invitations/{inbox[0]['id']}/add-to-team")).status_code == 409
     proj = (await owner.get(f"/api/v1/projects/{p['id']}")).json()
     assert proj["open_positions"] == 2 and "Backend" not in proj["vacant_roles"]
     assert {m["handle"] for m in proj["members"]} == {"owner", "sam"}
@@ -100,7 +108,29 @@ async def test_decline_cancel_and_join_request(make_client):
     req = (await s.post(f"/api/v1/projects/{p['id']}/join-requests", {"message": "I can do the backend"})).json()
     assert req["kind"] == "request"
     assert (await s.post(f"/api/v1/invitations/{req['id']}/accept")).status_code == 403  # requester cannot accept own
-    assert (await owner.post(f"/api/v1/invitations/{req['id']}/accept")).json()["status"] == "accepted"
+    accepted = (await owner.post(f"/api/v1/invitations/{req['id']}/accept")).json()
+    assert accepted["status"] == "accepted" and accepted["owner"]["id"] == owner.user["id"]
+    assert (await owner.post(f"/api/v1/invitations/{req['id']}/not-selected")).json()["status"] == "not_selected"
+    assert (await owner.post(f"/api/v1/invitations/{req['id']}/add-to-team")).status_code == 409
+    assert {m["handle"] for m in (await owner.get(f"/api/v1/projects/{p['id']}")).json()["members"]} == {"owner"}
+
+
+async def test_accept_opens_direct_chat_and_profile_access(make_client):
+    owner, p = await _owner_with_project(make_client)
+    # a hidden student asks to join: the creator can open their profile and they can chat one to one
+    s = await _student(make_client, "sam", {"Node.js": 3}, visible=False)
+    stranger = await make_client().register("stranger")
+    assert (await owner.get(f"/api/v1/profiles/{s.user['id']}")).status_code == 404
+    req = (await s.post(f"/api/v1/projects/{p['id']}/join-requests", {"message": "hi"})).json()
+    assert (await owner.get(f"/api/v1/profiles/{s.user['id']}")).status_code == 200
+    assert (await stranger.get(f"/api/v1/profiles/{s.user['id']}")).status_code == 404
+    await owner.post(f"/api/v1/invitations/{req['id']}/accept")
+    convs = (await s.get("/api/v1/conversations")).json()
+    direct = [c for c in convs if c["kind"] == "direct"]
+    assert len(direct) == 1 and {x["handle"] for x in direct[0]["participants"]} == {"owner", "sam"}
+    assert not [c for c in convs if c["kind"] == "team"]  # not on the team (chat) yet
+    # cannot open a second request while one is waiting for a team decision
+    assert (await s.post(f"/api/v1/projects/{p['id']}/join-requests", {})).status_code == 409
 
 
 async def test_concurrent_acceptance_cannot_exceed_target(make_client, db):
@@ -110,13 +140,15 @@ async def test_concurrent_acceptance_cannot_exceed_target(make_client, db):
     for s in students:
         r = await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})
         invs.append(r.json())
-    results = await asyncio.gather(*(s.post(f"/api/v1/invitations/{i['id']}/accept") for s, i in zip(students, invs)))
+    accepted = await asyncio.gather(*(s.post(f"/api/v1/invitations/{i['id']}/accept") for s, i in zip(students, invs)))
+    assert [r.status_code for r in accepted] == [200] * 4  # accepting holds no place
+    results = await asyncio.gather(*(owner.post(f"/api/v1/invitations/{i['id']}/add-to-team") for i in invs))
     codes = sorted(r.status_code for r in results)
     assert codes == [200, 409, 409, 409]
     proj = (await owner.get(f"/api/v1/projects/{p['id']}")).json()
     assert len(proj["members"]) == 2 and proj["open_positions"] == 0
     statuses = sorted([i["status"] async for i in db.invitations.find({})])
-    assert statuses.count("accepted") == 1 and "accepting" not in statuses and "pending" not in statuses
+    assert statuses.count("joined") == 1 and statuses.count("expired") == 3
 
 
 async def test_full_team_rejects_new_invitations_and_recommendations(make_client):
@@ -124,6 +156,7 @@ async def test_full_team_rejects_new_invitations_and_recommendations(make_client
     s = await _student(make_client, "sam", {"Node.js": 3})
     inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})).json()
     await s.post(f"/api/v1/invitations/{inv['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{inv['id']}/add-to-team")
     t = await _student(make_client, "tia", {"PostgreSQL": 3})
     assert (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": t.user["id"]})).status_code == 409
     rec = (await owner.get(f"/api/v1/projects/{p['id']}/recommendations")).json()
@@ -135,6 +168,7 @@ async def test_leave_and_remove_reopen_positions(make_client):
     s = await _student(make_client, "sam", {"Node.js": 3})
     inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"], "role": "Backend"})).json()
     await s.post(f"/api/v1/invitations/{inv['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{inv['id']}/add-to-team")
     other = await make_client().register("other")
     assert (await other.delete(f"/api/v1/projects/{p['id']}/members/{s.user['id']}")).status_code == 403
     assert (await owner.delete(f"/api/v1/projects/{p['id']}/members/{owner.user['id']}")).status_code == 400
@@ -150,6 +184,7 @@ async def test_one_team_per_event(make_client):
     s = await _student(make_client, "sam", {"Node.js": 3})
     inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})).json()
     await s.post(f"/api/v1/invitations/{inv['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{inv['id']}/add-to-team")
     r = await owner2.post(f"/api/v1/projects/{p2['id']}/invitations", {"candidate_id": s.user["id"]})
     assert r.status_code == 409
     rec = (await owner2.get(f"/api/v1/projects/{p2['id']}/recommendations")).json()
@@ -163,3 +198,41 @@ async def test_cannot_invite_hidden_or_unknown(make_client):
     s = await _student(make_client, "sam", {"Node.js": 3}, visible=False)
     assert (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})).status_code == 404
     assert (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": "zzz"})).status_code == 404
+
+
+async def test_migrating_one_step_acceptances(make_client, db):
+    from app.services.teams import migrate_one_step_acceptances
+    owner, p = await _owner_with_project(make_client)
+    s = await _student(make_client, "sam", {"Node.js": 3})
+    t = await _student(make_client, "tia", {"PostgreSQL": 3})
+    old = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})).json()
+    new = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": t.user["id"]})).json()
+    await s.post(f"/api/v1/invitations/{old['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{old['id']}/add-to-team")
+    await t.post(f"/api/v1/invitations/{new['id']}/accept")
+    # simulate a row written by the old flow: student on the team, invitation still "accepted"
+    from bson import ObjectId
+    await db.invitations.update_one({"_id": ObjectId(old["id"])}, {"$set": {"status": "accepted"}})
+    assert await migrate_one_step_acceptances(db) == 1
+    assert (await db.invitations.find_one({"_id": ObjectId(old["id"])}))["status"] == "joined"
+    assert (await db.invitations.find_one({"_id": ObjectId(new["id"])}))["status"] == "accepted"  # genuinely waiting
+
+
+async def test_unseen_invitation_count(make_client):
+    owner, p = await _owner_with_project(make_client)
+    s = await _student(make_client, "sam", {"Node.js": 3})
+    t = await _student(make_client, "tia", {"PostgreSQL": 3})
+    count = lambda c: c.get("/api/v1/invitations/count")  # noqa: E731
+    inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})).json()
+    await t.post(f"/api/v1/projects/{p['id']}/join-requests", {})
+    assert (await count(s)).json() == {"total": 1}  # invited
+    assert (await count(owner)).json() == {"total": 1}  # tia's request; the sent invite isn't owner's to answer
+    # opening the invitations page clears the badge, though the request is still unanswered
+    assert (await owner.post("/api/v1/invitations/seen")).status_code == 204
+    assert (await count(owner)).json() == {"total": 0}
+    # something new after that counts again: sam accepting needs the owner's team decision
+    await s.post(f"/api/v1/invitations/{inv['id']}/accept")
+    assert (await count(s)).json() == {"total": 0}  # answered, so nothing waits on sam
+    assert (await count(owner)).json() == {"total": 1}
+    await owner.post("/api/v1/invitations/seen")
+    assert (await count(owner)).json() == {"total": 0}

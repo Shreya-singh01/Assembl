@@ -92,10 +92,18 @@ test("register, build a profile, create a team, invite, accept, chat", async ({ 
   await expect(row.getByText(/invited you to join/)).toBeVisible();
   await snap(cand, "06-invitations");
   await row.getByRole("button", { name: "Accept" }).click();
-  await expect(row.getByText("accepted")).toBeVisible();
+  await expect(row.getByText("connected")).toBeVisible();
+
+  // accepting connects them; the creator then adds the student to the team
+  const projectUrl = owner.url().replace("/recommendations", "");
+  await owner.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Invitations" }).click();
+  await owner.getByRole("tab", { name: "Sent" }).click();
+  const sent = owner.getByRole("listitem").filter({ hasText: `Campus placement prep ${stamp}` });
+  await sent.getByRole("button", { name: "Add to team" }).click();
+  await expect(sent.getByText("on the team")).toBeVisible();
 
   // owner sees the team update and a refreshed ranking
-  await owner.goto(owner.url().replace("/recommendations", ""));
+  await owner.goto(projectUrl);
   await expect(owner.getByRole("heading", { name: /Team \(2\/3\)/ })).toBeVisible();
   await snap(owner, "07-project");
 

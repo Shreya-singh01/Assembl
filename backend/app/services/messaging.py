@@ -24,11 +24,19 @@ from app.services.projects import users_by_id
 PREVIEW_CHARS = 80
 
 
-async def _related(db, a: ObjectId, b: ObjectId) -> bool:
+async def are_related(db, a: ObjectId, b: ObjectId) -> bool:
+    """True when two people share a team or are the two sides of an invitation or
+    join request (the student and the project creator)."""
     if await db.projects.find_one({"members.user_id": {"$all": [a, b]}}, {"_id": 1}):
         return True
-    return bool(await db.invitations.find_one(
-        {"$or": [{"from_user": a, "candidate_id": b}, {"from_user": b, "candidate_id": a}]}, {"_id": 1}))
+    if await db.invitations.find_one(
+            {"$or": [{"from_user": a, "candidate_id": b}, {"from_user": b, "candidate_id": a}]}, {"_id": 1}):
+        return True
+    for owner, student in ((a, b), (b, a)):  # join requests: from_user is the student, not the creator
+        owned = [p["_id"] async for p in db.projects.find({"owner_id": owner}, {"_id": 1})]
+        if owned and await db.invitations.find_one({"project_id": {"$in": owned}, "candidate_id": student}, {"_id": 1}):
+            return True
+    return False
 
 
 async def get_or_create_direct(db, me: dict, other_id: str) -> dict:
@@ -40,7 +48,7 @@ async def get_or_create_direct(db, me: dict, other_id: str) -> dict:
         raise not_found("User")
     if reason := no_login_reason(target):
         raise conflict(reason)
-    if not (await is_discoverable(db, other) or await _related(db, me["_id"], other)):
+    if not (await is_discoverable(db, other) or await are_related(db, me["_id"], other)):
         raise not_found("User")
     key = ":".join(sorted([str(me["_id"]), str(other)]))
     existing = await db.conversations.find_one({"direct_key": key})

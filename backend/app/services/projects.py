@@ -134,9 +134,10 @@ async def update_project(db, user: dict, project_id: str, data: ProjectUpdateIn)
 
 
 async def expire_pending_invitations(db, project_id, reason: str) -> int:
-    """Expire every pending invitation and join request for a project
-    (it filled up or was closed). Returns how many were expired."""
-    res = await db.invitations.update_many({"project_id": project_id, "status": "pending"},
+    """Expire every open invitation and join request for a project - pending ones and
+    accepted ones still waiting for a team decision (it filled up or was closed).
+    Returns how many were expired."""
+    res = await db.invitations.update_many({"project_id": project_id, "status": {"$in": ["pending", "accepted"]}},
                                            {"$set": {"status": "expired", "reason": reason, "responded_at": now()}})
     return res.modified_count
 

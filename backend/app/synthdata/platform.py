@@ -364,7 +364,8 @@ async def _execute_project(db, plan: ProjectPlan, users: dict[int, dict], stats:
             if inv:
                 await _try(teams.respond(db, notifier, owner, str(inv["_id"]), "decline"))
     for inv, responder in pending_member_invites:
-        await _try(teams.respond(db, notifier, responder, str(inv["_id"]), "accept"))
+        if await _try(teams.respond(db, notifier, responder, str(inv["_id"]), "accept")):
+            await _try(teams.add_to_team(db, notifier, owner, str(inv["_id"])))
     if plan.closed:
         await db.projects.update_one({"_id": project["_id"]}, {"$set": {"status": "closed"}, "$inc": {"version": 1},
                                                                "$push": {"history": {"at": now(), "type": "edited", "user_id": owner["_id"], "by": owner["_id"]}}})

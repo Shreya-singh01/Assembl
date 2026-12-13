@@ -36,6 +36,7 @@ class InvitationOut(BaseModel):
     kind: Literal["invite", "request"]
     from_user: dict
     candidate: dict
+    owner: dict  # the project creator: the student's counterpart in a join request
     role: str | None
     message: str
     status: str

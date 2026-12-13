@@ -161,9 +161,12 @@ export interface Invitation {
   kind: "invite" | "request";
   from_user: BriefUser;
   candidate: BriefUser;
+  /** The project creator: the student's counterpart in a join request. */
+  owner: BriefUser;
   role: string | null;
   message: string;
-  status: "pending" | "accepting" | "accepted" | "declined" | "cancelled" | "expired";
+  // accepted = connected and chatting, waiting for the creator's team decision; joined = added to the team
+  status: "pending" | "accepting" | "accepted" | "adding" | "joined" | "not_selected" | "declined" | "cancelled" | "expired";
   reason: string | null;
   created_at: string;
   responded_at: string | null;

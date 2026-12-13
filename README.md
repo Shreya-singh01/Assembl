@@ -57,7 +57,7 @@ The `docs/` folder has deeper reference material, linked where relevant.
 | Accounts, sessions, CSRF, rate limits | **Working, tested** | API tests (login, CSRF rejection, cross-origin rejection, rate limiting) |
 | Profiles, skill aliases, completion | **Working, tested** | API tests + browser end-to-end test |
 | Projects, wizard, discovery, editing | **Working, tested** | API tests + end-to-end test |
-| Invitations, join requests, concurrency-safe joining | **Working, tested** | Test races 4 acceptances for 1 place: exactly 1 wins |
+| Invitations, join requests, concurrency-safe joining | **Working, tested** | Accepting connects the two people; the creator then adds the student. Test races 4 additions for 1 place: exactly 1 wins |
 | Recommendations page, explanations, comparison | **Working, tested** | API, component and end-to-end tests |
 | Real-time messaging (Socket.IO) | **Working, tested** | Real uvicorn + Socket.IO client test; end-to-end chat between two browsers |
 | Research pipeline (M1–M5, metrics, calibration, ablations, robustness) | **Working, tested** | 20+ pipeline tests; full run with real SBERT |
@@ -101,7 +101,7 @@ Assembl/
 │   │   │   ├── auth.py           accounts, sessions
 │   │   │   ├── profiles.py       profile save/normalise/completion/public view
 │   │   │   ├── projects.py       project create/edit/list/visibility
-│   │   │   ├── teams.py          invitations, join requests, accept/leave/remove
+│   │   │   ├── teams.py          invitations, join requests, accept/add-to-team/leave/remove
 │   │   │   ├── recommendations.py documents → engine → API response
 │   │   │   ├── embeddings.py     SBERT encoder + non-semantic test encoder
 │   │   │   ├── embedding_store.py cached, versioned embeddings in MongoDB
@@ -442,7 +442,7 @@ Creating the project takes you straight to its recommendations page.
   - **Ask to join**, if there's an open place and you aren't a member and don't already have a pending invitation or request.
 - **The creator additionally sees:**
   - **Edit** and **Find members**.
-  - All invitations and requests for this team, with accept/decline for incoming requests and withdraw for sent invitations.
+  - All invitations and requests for this team, with accept/decline for incoming requests, withdraw for sent invitations, and **Add to team** / **Not this time** once someone has accepted.
   - **Invite by handle**, for existing teammates.
   - **Remove** next to members.
 - **Members see** a **Leave** button and the membership history.
@@ -462,34 +462,39 @@ Creating the project takes you straight to its recommendations page.
 | `invite` | the team creator (from recommendations or by handle) | the invited student |
 | `request` | any student ("Ask to join") | the team creator |
 
+**Viewing the other person:** each row has **View profile**. Both sides of an invitation or join request can open each other's profile, even a hidden one (and can message each other).
+
 **Rules when creating one:**
 - The team must be open and have a place.
 - The student isn't already a member, and isn't on another team with the same event key.
 - An offered role must be one of the vacant roles. It is stored with the project's own spelling.
-- Only **one pending** invitation or request may exist per (team, student). This is enforced in code and by a partial unique index.
+- Only **one open** invitation or request (pending, or accepted and waiting for a team decision) may exist per (team, student). This is enforced in code; a partial unique index also guards the pending case.
 - An invited student must have a **visible** profile. Unknown ids and hidden profiles return 404.
 
-**Statuses:** `pending` → `accepted` / `declined` / `cancelled` / `expired`. The transient state `accepting` is used during acceptance.
+**Statuses:** `pending` → `accepted` → `joined` / `not_selected`, or `declined` / `cancelled` / `expired`. The transient state `adding` is used while adding to the team.
 
-**How acceptance stays safe under concurrency** (`services/teams.py`):
-1. **Claim:** a conditional update changes `pending` → `accepting`. Only one request can win, so double-clicks and duplicate tabs are harmless.
+**Accepting only connects the two people.** The invitation becomes `accepted` ("connected" in the UI) and a one-to-one chat between the student and the creator is opened. The team does not change and no place is held. The creator then chooses **Add to team** or **Not this time** (`POST /invitations/{id}/add-to-team`, `POST /invitations/{id}/not-selected`; creator only).
+
+**How adding to the team stays safe under concurrency** (`services/teams.py`):
+1. **Claim:** a conditional update changes `accepted` → `adding`. Only one request can win, so double-clicks and duplicate tabs are harmless.
 2. **Join:** one conditional update on the project document:
    - condition: status `open`, `open_positions > 0`, the student not already a member
    - change: decrement `open_positions`, add the member, remove the role from the vacancies, record history, bump `version`
    - MongoDB applies single-document updates atomically, so two people can **never** both take the last place.
-3. **Finish:** mark the invitation `accepted`. If step 2 matched nothing, mark it `expired` with the reason `team_full_or_closed` and return 409.
+3. **Finish:** mark the invitation `joined`. If step 2 matched nothing, mark it `expired` with the reason `team_full_or_closed` and return 409.
 4. **Afterwards:**
-   - the team chat's participant list is synced
-   - if the team just became full, all other pending invitations for it expire (reason `team_full`)
+   - the team chat's participant list is synced (the student only enters the team chat now)
+   - if the team just became full, all other pending **and accepted** invitations for it expire (reason `team_full`)
    - socket events notify everyone involved
 
 **Inbox:** `/invitations` has Received and Sent tabs. Received includes invitations to you **and** requests to teams you created. It updates live via `invitation:new` and `invitation:update`.
 
 **Tested:**
-- Invite, accept, decline, cancel, duplicates, wrong party trying to accept, role mapping.
+- Invite, accept, add to team, not selected, decline, cancel, duplicates, wrong party trying to accept or add, role mapping.
+- Accepting opens the one-to-one chat (not the team chat) and lets the creator see a hidden requester's profile.
 - A full team rejecting new invitations; the one-team-per-event rule.
 - Hidden or unknown candidates.
-- **4 simultaneous acceptances for 1 place: exactly one 200 and three 409s, with no invitation left stuck.**
+- **4 accepted students added at once for 1 place: exactly one 200 and three 409s, with no invitation left stuck.**
 
 ### 3.9 Recommendations (the core feature)
 
@@ -1107,7 +1112,7 @@ Ordered by priority, each with where to make the change.
 | A2 | Not deployed | The cookie and socket set-up is untested in production | §11 |
 | A3 | ~~No e-mail verification~~ **Done** | Verification links; admin only for verified addresses | §3 "E-mail verification…". Students can still use the app unverified (banner only); require verification for invitations if spam appears. |
 | A4 | ~~No password reset and no password change~~ **Done** | Reset by e-mail and change in Settings, both rotating sessions | Same section |
-| A5 | An invitation can stay stuck in `accepting` | If the server crashes between the claim and the finish (§3.8), the invitation never returns to `pending` | A periodic job, or a check on read, that resets `accepting` invitations older than about 1 minute (`services/teams.py`) |
+| A5 | An invitation can stay stuck in `adding` | If the server crashes between the claim and the finish (§3.8), the invitation never returns to `accepted` | A periodic job, or a check on read, that resets `adding` invitations older than about 1 minute (`services/teams.py`) |
 | A6 | No abuse controls | No blocking or reporting users, and no message moderation | Block list per user, checked in `messaging.get_or_create_direct` / `send_message`; a report endpoint |
 
 ### B. Should fix (product completeness)
@@ -1169,7 +1174,7 @@ Ordered by priority, each with where to make the change.
 | Frontend: components and journeys | `cd frontend && npm test` | 11 | CSRF header handling; compare logic; coverage chart values; candidate card (no probability wording, explanation, invite); availability grid (unknown ≠ none, keyboard); "not measured" cells; sign-in redirect and error; honest empty dashboard; recommendations → invite |
 | Frontend: types and lint | `npx tsc -b`, `npx eslint .` | – | 0 type errors; 0 lint errors (6 warnings) |
 | Backend API against real MongoDB | `$env:ASSEMBL_TEST_MONGODB_URL="<atlas url>"; python -m pytest tests/integration` | 39 | The same API tests on a real server. Each test uses a throwaway `assembl_test_*` database that is dropped afterwards. |
-| Browser end-to-end | `cd frontend && npx playwright install chromium && npx playwright test` | 2 | Register → profile → create team → recommendations → explanation → invite → second user signs in and accepts → team updates → live chat between both browsers → research shows "Evaluation pending"; plus no horizontal scrolling at 390 px. Starts or reuses both servers; needs the demo seed. Set `E2E_SCREENSHOTS=<dir>` to save screenshots. |
+| Browser end-to-end | `cd frontend && npx playwright install chromium && npx playwright test` | 2 | Register → profile → create team → recommendations → explanation → invite → second user signs in and accepts → creator adds them to the team → team updates → live chat between both browsers → research shows "Evaluation pending"; plus no horizontal scrolling at 390 px. Starts or reuses both servers; needs the demo seed. Set `E2E_SCREENSHOTS=<dir>` to save screenshots. |
 
 All backend tests use an **isolated in-memory database** and never touch real data.
 

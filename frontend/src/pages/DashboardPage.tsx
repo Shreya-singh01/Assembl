@@ -6,7 +6,7 @@ import { ButtonLink } from "../components/ui/Button";
 import { Alert, EmptyState, LoadState } from "../components/ui/Feedback";
 import { Badge, Card, Meter, PageHeader, timeAgo } from "../components/ui/Display";
 import { useAsync } from "../hooks/useAsync";
-import { InvitationRow } from "../features/teams/InvitationRow";
+import { InvitationRow, STATUS_LABEL } from "../features/teams/InvitationRow";
 import { OPPORTUNITY_LABELS } from "../features/projects/labels";
 
 export function DashboardPage() {
@@ -155,7 +155,7 @@ export function DashboardPage() {
                       <span className="truncate">
                         {i.kind === "invite" ? `Invited ${i.candidate.display_name}` : `Asked to join ${i.project_title}`}
                       </span>
-                      <Badge tone={i.status === "accepted" ? "brand" : i.status === "pending" ? "neutral" : "muted"}>{i.status}</Badge>
+                      <Badge tone={i.status === "joined" || i.status === "accepted" ? "brand" : i.status === "pending" ? "neutral" : "muted"}>{STATUS_LABEL[i.status] ?? i.status}</Badge>
                     </li>
                   ))}
                 </ul>

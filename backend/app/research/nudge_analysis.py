@@ -75,7 +75,9 @@ def project_metrics(impressions: Iterable[dict], invitations: Iterable[dict]) ->
         nt_inv = [x for x in map(_is_new_tie, inv_ctx) if x is not None]
         nt_all = [x for x in map(_is_new_tie, pool) if x is not None]
         new_tie_rate = mean(nt_inv) if nt_inv else None
-        answered = [i for i in invs if i.get("status") in ("accepted", "declined")]
+        # The student said yes once the invitation is accepted, whatever the team decided afterwards.
+        said_yes = ("accepted", "joined", "not_selected")
+        answered = [i for i in invs if i.get("status") in (*said_yes, "declined")]
         out[pid] = {
             "arm": inv_ctx[0].get("arm") or arm_of.get(pid),
             "invites": len(invs),
@@ -83,7 +85,7 @@ def project_metrics(impressions: Iterable[dict], invitations: Iterable[dict]) ->
             "similarity_selectivity": None if s_inv is None or s_all is None else s_inv - s_all,
             "new_tie_rate": new_tie_rate,
             "new_tie_selectivity": None if new_tie_rate is None or not nt_all else new_tie_rate - mean(nt_all),
-            "acceptance_rate": (sum(1 for i in answered if i["status"] == "accepted") / len(answered)) if answered else None,
+            "acceptance_rate": (sum(1 for i in answered if i["status"] in said_yes) / len(answered)) if answered else None,
         }
     return out
 

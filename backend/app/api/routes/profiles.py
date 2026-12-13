@@ -9,8 +9,8 @@ from app.core.errors import not_found, oid
 from app.domain.models import PROFICIENCY_LABELS
 from app.domain.skills import default_registry
 from app.schemas.profiles import ProfileIn, ProfileOut, PublicProfileOut
+from app.services import messaging
 from app.services import profiles as svc
-from app.services.projects import is_member
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
 
@@ -40,14 +40,14 @@ async def vocabulary():
 @router.get("/{user_id}", response_model=PublicProfileOut, responses={404: {}})
 async def get_public_profile(user_id: str, user: CurrentUser, db: Db):
     """Visible profiles are public to signed-in users; hidden profiles are
-    visible only to people who share a team with that student."""
+    visible only to people who share a team with that student or are the other
+    side of an invitation or join request with them."""
     uid = oid(user_id, "Profile")
     doc = await db.profiles.find_one({"_id": uid})
     owner = await db.users.find_one({"_id": uid}, {"display_name": 1, "handle": 1, "source": 1})
     if not doc or not owner:
         raise not_found("Profile")
     if not doc.get("visible") and uid != user["_id"]:
-        shared = await db.projects.find_one({"members.user_id": {"$all": [uid, user["_id"]]}}, {"members": 1})
-        if not shared or not (is_member(shared, uid) and is_member(shared, user["_id"])):
+        if not await messaging.are_related(db, uid, user["_id"]):
             raise not_found("Profile")
     return svc.public_profile(doc, owner)

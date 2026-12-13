@@ -44,6 +44,7 @@ async def test_team_conversation_tracks_membership(make_client):
     await s.put("/api/v1/profiles/me", profile({"Node.js": 3}))
     inv = (await owner.post(f"/api/v1/projects/{p['id']}/invitations", {"candidate_id": s.user["id"]})).json()
     await s.post(f"/api/v1/invitations/{inv['id']}/accept")
+    await owner.post(f"/api/v1/invitations/{inv['id']}/add-to-team")
     team = next(c for c in (await s.get("/api/v1/conversations")).json() if c["kind"] == "team")
     assert {x["handle"] for x in team["participants"]} == {"owner", "sam"}
     await s.delete(f"/api/v1/projects/{p['id']}/members/{s.user['id']}")

@@ -16,6 +16,12 @@ async def list_conversations(user: CurrentUser, db: Db):
     return await messaging.list_conversations(db, user)
 
 
+@router.get("/unread")
+async def unread_count(user: CurrentUser, db: Db) -> dict[str, int]:
+    """Total unread messages across the user's conversations (drives the nav badge)."""
+    return {"total": await messaging.unread_total(db, user)}
+
+
 @router.post("", response_model=ConversationOut, responses={404: {}})
 async def start_conversation(data: StartConversationIn, user: CurrentUser, db: Db):
     conv = await messaging.get_or_create_direct(db, user, data.user_id)
