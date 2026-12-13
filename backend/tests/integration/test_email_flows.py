@@ -219,3 +219,17 @@ def test_production_requires_email_backend():
     assert any("EMAIL_BACKEND" in p for p in problems) and any("APP_BASE_URL" in p for p in problems)
     ok = Settings(**base, email_backend="resend", resend_api_key="re_x", app_base_url="https://assembl.example")
     assert ok.check_production() == []
+
+
+def test_brevo_request_shape():
+    from app.core.config import Settings
+    from app.services.mailer import BREVO_URL, Email, Mailer
+
+    m = Mailer(Settings(email_backend="brevo", brevo_api_key="k", email_from="Assembl <assembl.app@gmail.com>"))
+    url, payload, headers = m._request(Email(to="a@x.edu", subject="S", text="t", html="<p>t</p>"))
+    assert url == BREVO_URL and headers["api-key"] == "k"
+    assert payload["sender"] == {"name": "Assembl", "email": "assembl.app@gmail.com"}
+    assert payload["to"] == [{"email": "a@x.edu"}] and payload["htmlContent"] == "<p>t</p>"
+    prod = dict(environment="production", cookie_secure=True, mongodb_url="mongodb+srv://x", app_base_url="https://a.app")
+    assert Settings(**prod, email_backend="brevo", brevo_api_key="k").check_production() == []
+    assert Settings(**prod, email_backend="brevo").check_production()

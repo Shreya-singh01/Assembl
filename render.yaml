@@ -28,10 +28,12 @@ services:
         sync: false
       # E-mail (verification, password reset, profile claim). The server refuses to start without these.
       - key: EMAIL_BACKEND
-        value: resend
+        sync: false            # brevo (no domain needed) or resend (needs a verified domain)
+      - key: BREVO_API_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        sync: false            # e.g. Assembl <no-reply@yourdomain.com> (domain verified in Resend)
+        sync: false            # brevo: "Assembl <your.sender@gmail.com>" (verified sender); resend: an address on your domain
       - key: APP_BASE_URL
         sync: false            # the frontend URL, e.g. https://assembl.vercel.app

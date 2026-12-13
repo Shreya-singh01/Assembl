@@ -30,6 +30,9 @@ def test_admin(monkeypatch):
     from app.core import admins
 
     monkeypatch.setattr(admins, "ADMIN_EMAILS", admins.ADMIN_EMAILS | {"admin@example.edu"})
+    # never send real e-mail from tests, whatever backend/.env says (environment variables beat .env)
+    for key, value in {"EMAIL_BACKEND": "console", "RESEND_API_KEY": "", "BREVO_API_KEY": ""}.items():
+        monkeypatch.setenv(key, value)
 
 
 @pytest.fixture

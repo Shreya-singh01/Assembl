@@ -4,6 +4,9 @@ Two backends (``EMAIL_BACKEND``):
 
 * ``console`` (development / tests): nothing is sent. The message is logged and
   kept in an in-memory ``outbox`` so tests and local runs can follow the link.
+* ``brevo``: sent through the Brevo HTTP API (https://www.brevo.com) with
+  ``BREVO_API_KEY``. Needs no domain: ``EMAIL_FROM`` may be any address you
+  verified as a single sender in Brevo (e.g. a Gmail account).
 * ``resend``: sent through the Resend HTTP API (https://resend.com) with
   ``RESEND_API_KEY`` from ``EMAIL_FROM`` (a sender on a domain verified in Resend).
 
@@ -19,6 +22,8 @@ import html
 import logging
 from dataclasses import dataclass, field
 
+from email.utils import parseaddr
+
 import httpx
 
 from app.core.config import Settings
@@ -26,6 +31,7 @@ from app.core.config import Settings
 log = logging.getLogger(__name__)
 
 RESEND_URL = "https://api.resend.com/emails"
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 @dataclass
@@ -59,13 +65,21 @@ class Mailer:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
+    def _request(self, email: Email) -> tuple[str, dict, dict]:
+        s = self.settings
+        if self.backend == "brevo":
+            name, addr = parseaddr(s.email_from)
+            payload = {"sender": {"name": name or "Assembl", "email": addr}, "to": [{"email": email.to}],
+                       "subject": email.subject, "textContent": email.text, "htmlContent": email.html}
+            return BREVO_URL, payload, {"api-key": s.brevo_api_key, "accept": "application/json"}
+        payload = {"from": s.email_from, "to": [email.to], "subject": email.subject, "text": email.text, "html": email.html}
+        return RESEND_URL, payload, {"Authorization": f"Bearer {s.resend_api_key}"}
+
     async def _send(self, email: Email) -> None:
-        payload = {"from": self.settings.email_from, "to": [email.to], "subject": email.subject,
-                   "text": email.text, "html": email.html}
+        url, payload, headers = self._request(email)
         try:
             async with httpx.AsyncClient(timeout=10) as client:
-                r = await client.post(RESEND_URL, json=payload,
-                                      headers={"Authorization": f"Bearer {self.settings.resend_api_key}"})
+                r = await client.post(url, json=payload, headers=headers)
             if r.status_code >= 300:
                 log.error("e-mail send failed (%s): %s", r.status_code, r.text[:300])
         except httpx.HTTPError as exc:

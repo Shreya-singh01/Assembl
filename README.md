@@ -1017,7 +1017,7 @@ Backend settings are read from the environment or `backend/.env`. Frontend setti
 | `MAX_MESSAGE_CHARS` | `4000` | |
 | `RECOMMENDATION_TIMEOUT_S` | `30` | |
 | `EXPERIMENT_ENABLED` / `EXPERIMENT_DB` | `false` / `assembl_pilot` | C1 field experiment: arms, impression and invitation logging. Active only when `MONGODB_DB` equals `EXPERIMENT_DB`. |
-| `EMAIL_BACKEND` / `RESEND_API_KEY` / `EMAIL_FROM` | `console` / – / `Assembl <onboarding@resend.dev>` | Verification, reset and claim e-mails. `console` logs links only; production requires `resend` and a key, with `EMAIL_FROM` on a domain verified in Resend. |
+| `EMAIL_BACKEND` / `BREVO_API_KEY` / `RESEND_API_KEY` / `EMAIL_FROM` | `console` / – / – / `Assembl <onboarding@resend.dev>` | Verification, reset and claim e-mails. `console` logs links only. Production needs `brevo` (no domain: `EMAIL_FROM` is a sender address verified in Brevo, e.g. a Gmail; 300 e-mails/day free) or `resend` (`EMAIL_FROM` on a domain verified in Resend). |
 | `APP_BASE_URL` | `http://localhost:5173` | Public frontend URL used in e-mailed links; must be `https://` in production. |
 | `MARKET_BALANCING` / `MARKET_CAPACITY` / `MARKET_PER_SLOT` | `false` / `2` / `3` | C3: balance featured candidates across all open teams (min-cost flow); a candidate is featured to at most `CAPACITY` teams, and each open slot gets `PER_SLOT` featured candidates. |
 | `INTAKE_ENABLED` / `INTAKE_RATE_LIMIT` | `false` / `10` | Public study form `/join-study` (`POST /api/v1/intake/*`); submissions per IP per hour. Never served on `assembl_demo`. |

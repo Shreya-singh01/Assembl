@@ -48,8 +48,10 @@ class Settings(BaseSettings):
     market_per_slot: int = 3   # featured candidates per open slot
 
     # E-mail (verification, password reset, profile claim). "console" logs links instead of sending.
-    email_backend: Literal["console", "resend"] = "console"
+    # "brevo" works without owning a domain: verify a single sender address (e.g. a Gmail) in Brevo.
+    email_backend: Literal["console", "resend", "brevo"] = "console"
     resend_api_key: str = ""
+    brevo_api_key: str = ""
     email_from: str = "Assembl <onboarding@resend.dev>"
     # Public URL of the frontend; e-mailed links point here.
     app_base_url: str = "http://localhost:5173"
@@ -80,9 +82,10 @@ class Settings(BaseSettings):
                 problems.append("MONGODB_URL must point at a real MongoDB deployment in production")
             if self.cookie_samesite == "none" and not self.cookie_secure:
                 problems.append("SameSite=None cookies require Secure")
-            if self.email_backend != "resend" or not self.resend_api_key:
-                problems.append("EMAIL_BACKEND=resend and RESEND_API_KEY are required in production "
-                                "(verification and password-reset e-mails)")
+            key = {"resend": self.resend_api_key, "brevo": self.brevo_api_key}.get(self.email_backend)
+            if not key:
+                problems.append("EMAIL_BACKEND=brevo with BREVO_API_KEY (or resend with RESEND_API_KEY) is required "
+                                "in production (verification and password-reset e-mails)")
             if not self.app_base_url.startswith("https://"):
                 problems.append("APP_BASE_URL must be the https:// address of the frontend in production")
         return problems
