@@ -1,4 +1,4 @@
-# Assembl: complete walkthrough
+# Assembl : complete walkthrough
 
 Assembl is a working implementation of the paper *"Assembl: Team-Aware Candidate Recommendation Using Semantic Skill Matching and Complementarity"* (Shreya Kumari, Saiesha Mittal, Vidhi Arora).
 
