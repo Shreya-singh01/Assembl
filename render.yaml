@@ -25,3 +25,12 @@ services:
         value: sbert
       - key: REDIS_URL
         sync: false
+      # E-mail (verification, password reset, profile claim). The server refuses to start without these.
+      - key: EMAIL_BACKEND
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false            # e.g. Assembl <no-reply@yourdomain.com> (domain verified in Resend)
+      - key: APP_BASE_URL
+        sync: false            # the frontend URL, e.g. https://assembl.vercel.app

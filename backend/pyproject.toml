@@ -16,6 +16,7 @@ dependencies = [
     "scikit-learn==1.7.1",
     "scipy==1.15.3",
     "networkx==3.4.2",
+    "httpx==0.28.1",  # outgoing e-mail (Resend API)
 ]
 
 [project.optional-dependencies]
