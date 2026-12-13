@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Feedback";
 import { Field } from "../../components/ui/Form";
 
-function AuthShell({ title, children, footer }: { title: string; children: React.ReactNode; footer: React.ReactNode }) {
+export function AuthShell({ title, children, footer }: { title: string; children: React.ReactNode; footer: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-sm px-4 py-14">
       <h1 className="text-2xl font-semibold">{title}</h1>
@@ -51,6 +51,14 @@ export function LoginPage() {
         <Button type="submit" className="w-full" busy={busy}>
           Sign in
         </Button>
+        <div className="flex justify-between text-sm">
+          <Link className="text-brand-700 underline" to="/forgot-password">
+            Forgot password?
+          </Link>
+          <Link className="text-brand-700 underline" to="/claim">
+            Filled in the study form?
+          </Link>
+        </div>
       </form>
     </AuthShell>
   );

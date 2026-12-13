@@ -48,4 +48,5 @@ async def delete_account(db, notifier: Notifier, user: dict) -> None:
     await db.embeddings.delete_many({"user_id": uid})
     await db.profiles.delete_one({"_id": uid})
     await db.sessions.delete_many({"user_id": uid})
+    await db.email_tokens.delete_many({"user_id": uid})
     await db.users.delete_one({"_id": uid})

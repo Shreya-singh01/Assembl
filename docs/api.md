@@ -18,6 +18,16 @@ The full, always-current schema is the generated OpenAPI document: run the backe
 | GET | `/auth/me` | ✓ | `{user, csrf_token}` |
 | PUT | `/auth/consent` | ✓ | Research participation opt-in. |
 | POST | `/auth/delete-account` | ✓ | `{password, confirm: "DELETE"}` → 204 |
+| POST | `/auth/verify-email` | – | `{token}` from the e-mailed link → 204; 400 if invalid, expired or already used. |
+| POST | `/auth/resend-verification` | ✓ | 204; at most 3 e-mails per hour. No-op when already verified. |
+| POST | `/auth/password/forgot` | – | `{email}` → always 202 (does not reveal whether the account exists). Sends a 1-hour, single-use reset link; an unclaimed study profile gets a claim link instead. |
+| POST | `/auth/password/reset` | – | `{token, new_password}` → 204. Signs out every session and marks the e-mail verified. |
+| POST | `/auth/password/change` | ✓ | `{current_password, new_password}` → `{user, csrf_token}`. Signs out other sessions, issues a new session and CSRF token. 401 on a wrong current password. |
+| POST | `/auth/claim/start` | – | `{email}` → always 202. Sends a 24-hour claim link if the address has a study-form profile without a login. |
+| POST | `/auth/claim/info` | – | `{token}` → `{display_name, handle, email_hint}` (does not use up the token). |
+| POST | `/auth/claim/complete` | – | `{token, password, handle?, accept_terms}` → `{user, csrf_token}`; signs in. 409 if the handle is taken (the link stays valid). |
+
+E-mailed links carry the token in the URL fragment (`/verify-email#token=…`, `/reset-password#token=…`, `/claim#token=…`). Only its SHA-256 digest is stored (`email_tokens`, TTL-indexed). Registering with the e-mail of an unclaimed study profile returns 409 and sends a claim link. `user.email_verified` is part of every user object, and the admin role needs a verified e-mail.
 
 ## Profiles: `/profiles`
 | Method | Path | Auth | Notes |
@@ -35,7 +45,12 @@ The full, always-current schema is the generated OpenAPI document: run the backe
 | GET | `/projects/{id}` | optional | Includes `viewer` (your relationship to the project). |
 | PUT | `/projects/{id}` | owner | Must send the current `version`; 409 if stale. |
 | GET | `/projects/{id}/coverage` | ✓ | Per-requirement coverage and the weighted overall (Eqs. 2–3). |
-| GET | `/projects/{id}/recommendations` | owner | Ranked candidates with features, contributions, structured and text explanations, pool summary, omitted features, active weights. |
+| GET | `/projects/{id}/recommendations` | owner | Ranked candidates with features, contributions, structured and text explanations, pool summary, omitted features, active weights, and `arm`. In the `ranked_only` experiment arm (only when `EXPERIMENT_ENABLED` and the database is `EXPERIMENT_DB`), scores, features, explanations and `team_coverage` are `null`; the order is unchanged. |
+| | `?mode=balanced\|independent` | | With `MARKET_BALANCING` on, `balanced` (the default) lists first the candidates featured to this team by the min-cost-flow assignment across all open teams. Each candidate carries `featured`, `demand` (other teams ranking them in their top 5) and `score_rank`. `independent` is pure score order. Scores and explanations are identical in both modes. |
+| GET | `/projects/{id}/recommendations/set?k=2&lam=0.5` | owner | Joint suggestion for k open slots (greedy submodular, at least (1−1/e) of optimal): members with marginal coverage gain and the skills they cover, the skills still open, and a comparison with the independent top-k. Returns `available: false` in the `ranked_only` arm. |
+| GET | `/intake/status` | public | `{open}`: whether the study form accepts submissions (`INTAKE_ENABLED`, never on `assembl_demo`). |
+| POST | `/intake/student` | public, rate-limited | Study sign-up from `/join-study`: e-mail, name, college, consent, and a profile (`ProfileIn`). Written to `intake_students`, never to an account. |
+| POST | `/intake/team` | public, rate-limited | Team requirement form: contact e-mail, member e-mails, college, consent, and a project (`ProjectIn`). Written to `intake_teams`. |
 | POST | `/projects/{id}/invitations` | owner | `{candidate_id, role?, message?}` |
 | POST | `/projects/{id}/invitations/by-handle` | owner | Invite existing teammates. |
 | POST | `/projects/{id}/join-requests` | ✓ | |

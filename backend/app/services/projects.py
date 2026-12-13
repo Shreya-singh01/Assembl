@@ -185,7 +185,7 @@ async def list_projects(db, user: dict | None, *, q: str | None, opportunity_typ
 
 async def users_by_id(db, ids) -> dict[ObjectId, dict]:
     ids = list({i for i in ids if i is not None})
-    return {u["_id"]: u async for u in db.users.find({"_id": {"$in": ids}}, {"display_name": 1, "handle": 1})}
+    return {u["_id"]: u async for u in db.users.find({"_id": {"$in": ids}}, {"display_name": 1, "handle": 1, "source": 1})}
 
 
 async def project_out(db, doc: dict, viewer: dict | None, users: dict | None = None) -> dict[str, Any]:

@@ -23,7 +23,7 @@ from typing import Any, Literal
 from pymongo.errors import DuplicateKeyError
 
 from app.core.errors import bad_request, conflict, forbidden, not_found, oid
-from app.services import messaging
+from app.services import experiment, messaging
 from app.services.auth import now, user_brief
 from app.services.profiles import is_discoverable
 from app.services.projects import expire_pending_invitations, get_project_for, is_member, users_by_id
@@ -54,6 +54,9 @@ async def _create(db, project: dict, kind: str, from_user, candidate_id, role: s
     doc = {"project_id": project["_id"], "kind": kind, "from_user": from_user, "candidate_id": candidate_id,
            "role": role, "message": message, "status": "pending", "reason": None, "created_at": now(),
            "responded_at": None}
+    if kind == "invite":
+        # what the team saw when it chose this candidate (C1 field experiment); None outside the study
+        doc["context"] = await experiment.invitation_context(db, project["_id"], str(candidate_id))
     try:
         res = await db.invitations.insert_one(doc)
     except DuplicateKeyError:
@@ -68,8 +71,11 @@ async def invite(db, notifier: Notifier, owner: dict, project_id: str, candidate
     if project["owner_id"] != owner["_id"]:
         raise forbidden("Only the project creator can send invitations")
     cand = oid(candidate_id, "Student")
-    if cand == owner["_id"] or not await db.users.find_one({"_id": cand}, {"_id": 1}) or not await is_discoverable(db, cand):
+    target = await db.users.find_one({"_id": cand}, {"_id": 1, "source": 1})
+    if cand == owner["_id"] or not target or not await is_discoverable(db, cand):
         raise not_found("Student")
+    if target.get("source") == "intake":
+        raise conflict("This student joined through the study form and has no account yet, so they can't be invited")
     doc = await _create(db, project, "invite", owner["_id"], cand, role, message)
     await notifier.to_users([cand], "invitation:new", {"id": str(doc["_id"]), "project_id": project_id})
     return doc

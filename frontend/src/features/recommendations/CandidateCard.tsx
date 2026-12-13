@@ -7,6 +7,8 @@ import { ContributionBar, ExplanationPanel } from "./ExplanationPanel";
 
 interface Props {
   c: RankedCandidate;
+  /** False in the "ranked_only" experiment arm: the server sent no score or reasons, so none are shown. */
+  explained?: boolean;
   labels: Record<FeatureKey, string>;
   vacantRoles: string[];
   canInvite: boolean;
@@ -16,9 +18,9 @@ interface Props {
   onHover?: (c: RankedCandidate | null) => void;
 }
 
-export function CandidateCard({ c, labels, vacantRoles, canInvite, selected, onSelect, onInvite, onHover }: Props) {
+export function CandidateCard({ c, explained = true, labels, vacantRoles, canInvite, selected, onSelect, onInvite, onHover }: Props) {
   const [open, setOpen] = useState(false);
-  const [role, setRole] = useState<string>(c.explanation.role?.role ?? "");
+  const [role, setRole] = useState<string>(c.explanation?.role?.role ?? "");
   const [busy, setBusy] = useState(false);
   const p = c.profile;
   const panelId = `explain-${p.user_id}`;
@@ -43,13 +45,24 @@ export function CandidateCard({ c, labels, vacantRoles, canInvite, selected, onS
               </p>
             </div>
           </div>
-          <div className="text-right">
+          {explained && <div className="text-right">
             <p className="num text-lg font-semibold" title="Relative ranking value for this team's request — not a probability of success">
               {c.score.toFixed(2)}
             </p>
             <p className="text-[11px] text-ink-faint">ranking score</p>
-          </div>
+          </div>}
         </div>
+        {explained && <>
+        {(c.featured || (c.demand ?? 0) >= 3) && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {c.featured && <Badge tone="brand" title="Chosen for your team when recommendations are balanced across all open teams">Suggested for your team</Badge>}
+            {(c.demand ?? 0) >= 3 && (
+              <Badge tone="warn" title="Popular candidates receive many invitations and can join only one team">
+                In demand: also a top match for {c.demand} other teams
+              </Badge>
+            )}
+          </div>
+        )}
 
         <div className="mt-3">
           <ContributionBar c={c} labels={labels} />
@@ -70,18 +83,23 @@ export function CandidateCard({ c, labels, vacantRoles, canInvite, selected, onS
         </div>
 
         <p className="mt-3 text-sm text-ink-soft">{c.explanation_text}</p>
+        </>}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-        <div className="flex items-center gap-3">
+        {explained ? <div className="flex items-center gap-3">
           <button className="text-sm text-brand-700 underline" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
             {open ? "Hide details" : "Why this rank?"}
           </button>
           <label className="flex items-center gap-1.5 text-sm text-ink-soft">
             <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} /> Compare
           </label>
-        </div>
-        {c.invitation_status === "pending" ? (
+        </div> : <span />}
+        {p.study_participant ? (
+          <Badge tone="muted" title="A real student from the study form. They have no account yet, so they can't be invited or messaged.">
+            Study participant · can't be invited yet
+          </Badge>
+        ) : c.invitation_status === "pending" ? (
           <Badge tone="brand">Invitation pending</Badge>
         ) : canInvite ? (
           <div className="flex items-center gap-2">
@@ -109,7 +127,7 @@ export function CandidateCard({ c, labels, vacantRoles, canInvite, selected, onS
         ) : null}
       </div>
 
-      {open && (
+      {explained && open && (
         <div id={panelId} className="mt-4 border-t border-line pt-4">
           <ExplanationPanel c={c} labels={labels} />
         </div>

@@ -105,9 +105,12 @@ class Evaluator:
         warnings: list[str] = []
         provenance = sorted({s.provenance for s in scenarios})
         jprov = sorted({s.judgment_provenance for s in scenarios})
-        is_demo = "synthetic" in provenance or "simulated" in jprov
+        is_demo = "synthetic" in provenance or "hybrid" in provenance or "simulated" in jprov
         if "synthetic" in provenance:
             warnings.append("Dataset contains SYNTHETIC scenarios; results describe the pipeline, not real students.")
+        if "hybrid" in provenance:
+            warnings.append("HYBRID dataset: real participants mixed with synthetic profiles. Only the separate "
+                            "real-candidates-only run (`--real-only`) speaks about real students.")
         if "simulated" in jprov:
             warnings.append("Ratings are SIMULATED by a rule that overlaps with Assembl's features; "
                             "metric differences are circular and are NOT evidence for or against any method.")

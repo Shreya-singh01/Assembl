@@ -35,6 +35,25 @@ class Settings(BaseSettings):
     embedding_backend: Literal["sbert", "hashing"] = "sbert"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
+    # Explainable-nudge field experiment (see app/services/experiment.py). Runs only
+    # when enabled AND the database is the pilot database.
+    experiment_enabled: bool = False
+    experiment_db: str = "assembl_pilot"
+    # Public study form (POST /api/v1/intake/*): off by default; never served on assembl_demo.
+    intake_enabled: bool = False
+    intake_rate_limit: int = 10  # submissions per IP per hour
+    # C3 congestion-aware recommendations: balance featured candidates across all open teams (min-cost flow).
+    market_balancing: bool = False
+    market_capacity: int = 2   # teams a candidate is featured to at most
+    market_per_slot: int = 3   # featured candidates per open slot
+
+    # E-mail (verification, password reset, profile claim). "console" logs links instead of sending.
+    email_backend: Literal["console", "resend"] = "console"
+    resend_api_key: str = ""
+    email_from: str = "Assembl <onboarding@resend.dev>"
+    # Public URL of the frontend; e-mailed links point here.
+    app_base_url: str = "http://localhost:5173"
+
     # Limits
     login_rate_limit: int = Field(10, description="login attempts per window per IP+email")
     login_rate_window_s: int = 300
@@ -61,6 +80,11 @@ class Settings(BaseSettings):
                 problems.append("MONGODB_URL must point at a real MongoDB deployment in production")
             if self.cookie_samesite == "none" and not self.cookie_secure:
                 problems.append("SameSite=None cookies require Secure")
+            if self.email_backend != "resend" or not self.resend_api_key:
+                problems.append("EMAIL_BACKEND=resend and RESEND_API_KEY are required in production "
+                                "(verification and password-reset e-mails)")
+            if not self.app_base_url.startswith("https://"):
+                problems.append("APP_BASE_URL must be the https:// address of the frontend in production")
         return problems
 
 

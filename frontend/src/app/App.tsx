@@ -8,7 +8,9 @@ import { HowItWorksPage } from "../pages/HowItWorksPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { DashboardPage } from "../pages/DashboardPage";
+import { JoinStudyPage } from "../pages/JoinStudyPage";
 import { LoginPage, RegisterPage } from "../features/auth/AuthPages";
+import { ClaimPage, ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "../features/auth/AccountEmailPages";
 import { ProfilePage } from "../features/profiles/ProfilePage";
 import { PublicProfilePage } from "../features/profiles/PublicProfilePage";
 import { SettingsPage } from "../features/profiles/SettingsPage";
@@ -47,11 +49,17 @@ export function App() {
       <Route element={user ? <AppLayout /> : <PublicLayout />}>
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/join-study" element={<JoinStudyPage />} />
+        {/* reached from e-mailed links, signed in or not */}
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/claim" element={<ClaimPage />} />
       </Route>
       <Route element={<PublicLayout />}>
         <Route path="/" element={<PublicOnly><LandingPage /></PublicOnly>} />
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="/register" element={<PublicOnly><RegisterPage /></PublicOnly>} />
+        <Route path="/forgot-password" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
       </Route>
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="/dashboard" element={<DashboardPage />} />

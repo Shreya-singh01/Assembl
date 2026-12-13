@@ -1,0 +1,412 @@
+{
+ "scenarios": 62,
+ "pool_share": {
+  "mean": 0.4207113759379654,
+  "low": 0.39579281945660516,
+  "high": 0.4454983543396205,
+  "n": 62,
+  "resamples": 10000,
+  "level": 0.95
+ },
+ "top5_share": {
+  "mean": 0.8806451612903224,
+  "low": 0.825806451612903,
+  "high": 0.9290322580645161,
+  "n": 62,
+  "resamples": 10000,
+  "level": 0.95
+ },
+ "difference_top5_minus_pool": {
+  "mean": 0.45993378535235707,
+  "low": 0.4168893321398304,
+  "high": 0.4991640503639882,
+  "n": 62,
+  "resamples": 10000,
+  "level": 0.95
+ },
+ "wilcoxon": {
+  "n": 62,
+  "n_nonzero": 62,
+  "mean_difference": 0.4599337853523572,
+  "median_difference": 0.5675675675675675,
+  "statistic": 1.0,
+  "p_value": 4.54825934472558e-12,
+  "rank_biserial": 0.9989759344598055,
+  "note": null
+ },
+ "interpretation": "difference < 0: real candidates appear in the top-5 less often than their share of the pool (sparser real profiles may be disadvantaged); > 0: more often.",
+ "per_scenario": {
+  "HYB-REAL-team-8dab0d681d": {
+   "real_in_pool": 4,
+   "pool": 21,
+   "pool_share": 0.19047619047619047,
+   "top5_share": 0.4
+  },
+  "HYB-REAL-team-e9cbc0e279": {
+   "real_in_pool": 1,
+   "pool": 8,
+   "pool_share": 0.125,
+   "top5_share": 0.2
+  },
+  "HYB-SYN-P01-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P01-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P01-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P01-4": {
+   "real_in_pool": 16,
+   "pool": 34,
+   "pool_share": 0.47058823529411764,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P01-5": {
+   "real_in_pool": 9,
+   "pool": 15,
+   "pool_share": 0.6,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P02-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P02-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P02-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P02-4": {
+   "real_in_pool": 16,
+   "pool": 34,
+   "pool_share": 0.47058823529411764,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P02-5": {
+   "real_in_pool": 14,
+   "pool": 20,
+   "pool_share": 0.7,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P03-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P03-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P03-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P03-4": {
+   "real_in_pool": 16,
+   "pool": 37,
+   "pool_share": 0.43243243243243246,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P03-5": {
+   "real_in_pool": 4,
+   "pool": 10,
+   "pool_share": 0.4,
+   "top5_share": 0.6
+  },
+  "HYB-SYN-P04-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P04-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P04-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P04-4": {
+   "real_in_pool": 16,
+   "pool": 36,
+   "pool_share": 0.4444444444444444,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P04-5": {
+   "real_in_pool": 1,
+   "pool": 7,
+   "pool_share": 0.14285714285714285,
+   "top5_share": 0.2
+  },
+  "HYB-SYN-P05-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P05-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P05-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P05-4": {
+   "real_in_pool": 16,
+   "pool": 34,
+   "pool_share": 0.47058823529411764,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P05-5": {
+   "real_in_pool": 11,
+   "pool": 17,
+   "pool_share": 0.6470588235294118,
+   "top5_share": 0.6
+  },
+  "HYB-SYN-P06-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P06-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P06-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P06-4": {
+   "real_in_pool": 16,
+   "pool": 35,
+   "pool_share": 0.45714285714285713,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P06-5": {
+   "real_in_pool": 4,
+   "pool": 10,
+   "pool_share": 0.4,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P07-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P07-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P07-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P07-4": {
+   "real_in_pool": 16,
+   "pool": 35,
+   "pool_share": 0.45714285714285713,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P07-5": {
+   "real_in_pool": 4,
+   "pool": 10,
+   "pool_share": 0.4,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P08-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P08-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P08-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P08-4": {
+   "real_in_pool": 16,
+   "pool": 36,
+   "pool_share": 0.4444444444444444,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P08-5": {
+   "real_in_pool": 2,
+   "pool": 8,
+   "pool_share": 0.25,
+   "top5_share": 0.4
+  },
+  "HYB-SYN-P09-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P09-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P09-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P09-4": {
+   "real_in_pool": 16,
+   "pool": 38,
+   "pool_share": 0.42105263157894735,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P09-5": {
+   "real_in_pool": 11,
+   "pool": 17,
+   "pool_share": 0.6470588235294118,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P10-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P10-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.6
+  },
+  "HYB-SYN-P10-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 0.8
+  },
+  "HYB-SYN-P10-4": {
+   "real_in_pool": 16,
+   "pool": 37,
+   "pool_share": 0.43243243243243246,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P10-5": {
+   "real_in_pool": 1,
+   "pool": 7,
+   "pool_share": 0.14285714285714285,
+   "top5_share": 0.2
+  },
+  "HYB-SYN-P11-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P11-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P11-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P11-4": {
+   "real_in_pool": 16,
+   "pool": 32,
+   "pool_share": 0.5,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P11-5": {
+   "real_in_pool": 12,
+   "pool": 18,
+   "pool_share": 0.6666666666666666,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P12-1": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P12-2": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P12-3": {
+   "real_in_pool": 17,
+   "pool": 41,
+   "pool_share": 0.4146341463414634,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P12-4": {
+   "real_in_pool": 16,
+   "pool": 36,
+   "pool_share": 0.4444444444444444,
+   "top5_share": 1.0
+  },
+  "HYB-SYN-P12-5": {
+   "real_in_pool": 4,
+   "pool": 10,
+   "pool_share": 0.4,
+   "top5_share": 0.8
+  }
+ }
+}

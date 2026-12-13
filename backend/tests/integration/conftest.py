@@ -33,7 +33,13 @@ def test_admin(monkeypatch):
 
 
 @pytest.fixture
-async def app_and_db():
+def settings_overrides() -> dict:
+    """Override in a test module to change app settings (e.g. enable the experiment)."""
+    return {}
+
+
+@pytest.fixture
+async def app_and_db(settings_overrides):
     # Default: in-memory mock. Set ASSEMBL_TEST_MONGODB_URL to run the same tests
     # against a real MongoDB; each test gets a throwaway database that is dropped.
     if REAL_MONGO:
@@ -48,7 +54,7 @@ async def app_and_db():
         await ensure_indexes(db, memory=True)
     settings = Settings(environment="test", mongodb_url="memory://", embedding_backend="hashing",
                         cors_origins="http://localhost:5173",
-                        login_rate_limit=5, message_rate_limit=5)
+                        login_rate_limit=5, message_rate_limit=5, **settings_overrides)
     asgi = create_app(settings, encoder=HashingEncoder(), db=db)
     api = asgi.fastapi
     try:
@@ -63,8 +69,9 @@ async def app_and_db():
 class Api:
     """Thin client wrapper that remembers the CSRF token like the frontend does."""
 
-    def __init__(self, client: httpx.AsyncClient):
+    def __init__(self, client: httpx.AsyncClient, mailer=None):
         self.c = client
+        self.mailer = mailer
         self.csrf: str | None = None
         self.user: dict | None = None
 
@@ -84,13 +91,25 @@ class Api:
     async def delete(self, url, **kw):
         return await self.c.delete(url, headers=self._h(kw.pop("headers", None)), **kw)
 
-    async def register(self, name: str, email: str | None = None):
+    async def register(self, name: str, email: str | None = None, *, verify: bool = True):
+        """Create an account; by default also click the verification link from the (console) outbox."""
+        email = email or f"{name}@example.edu"
         r = await self.post("/api/v1/auth/register", {
-            "email": email or f"{name}@example.edu", "password": "correct horse battery", "display_name": name.title(),
+            "email": email, "password": "correct horse battery", "display_name": name.title(),
             "handle": name, "accept_terms": True})
         assert r.status_code == 201, r.text
         self.csrf, self.user = r.json()["csrf_token"], r.json()["user"]
+        if verify:
+            r = await self.post("/api/v1/auth/verify-email", {"token": token_from(self.mailer, email, "verify")})
+            assert r.status_code == 204, r.text
+            self.user = (await self.get("/api/v1/auth/me")).json()["user"]
         return self
+
+
+def token_from(mailer, to: str, kind: str) -> str:
+    """Token in the newest e-mail of this kind sent to this address (console backend)."""
+    mail = next(m for m in reversed(mailer.outbox) if m.to == to.lower() and m.kind == kind)
+    return mail.link.split("#token=", 1)[1]
 
 
 @pytest.fixture
@@ -101,9 +120,14 @@ def make_client(app_and_db):
     def make() -> Api:
         c = httpx.AsyncClient(transport=httpx.ASGITransport(app=asgi), base_url="http://testserver")
         clients.append(c)
-        return Api(c)
+        return Api(c, asgi.fastapi.state.mailer)
 
     yield make
+
+
+@pytest.fixture
+def mailer(app_and_db):
+    return app_and_db[0].fastapi.state.mailer
 
 
 @pytest.fixture

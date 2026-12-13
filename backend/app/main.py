@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.deps import OriginCheckMiddleware
-from app.api.routes import auth, conversations, dashboard, invitations, profiles, projects, research
+from app.api.routes import auth, conversations, dashboard, intake, invitations, profiles, projects, research
 from app.core.config import Settings, get_settings
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.ratelimit import build_rate_limiter
@@ -26,6 +26,7 @@ from app.db.mongo import create_client, ensure_indexes, is_memory_client
 from app.domain.models import DomainValidationError
 from app.services.embedding_store import EmbeddingStore
 from app.services.embeddings import Encoder, build_encoder
+from app.services.mailer import Mailer
 from app.websocket.notifier import Notifier
 from app.websocket.server import create_sio, register_handlers
 
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None, *, encoder: Encoder | None = No
             # load the sentence encoder in the background so the first recommendation is fast
             warm = asyncio.get_running_loop().run_in_executor(None, lambda: api.state.encoder.dim)
         yield
+        await api.state.mailer.drain()
         if warm is not None and not warm.done():
             warm.cancel()
         if client is not None:
@@ -75,6 +77,7 @@ def create_app(settings: Settings | None = None, *, encoder: Encoder | None = No
         api.state.db = db
     api.state.encoder = encoder or build_encoder(settings.embedding_backend, settings.embedding_model)
     api.state.rate_limiter = build_rate_limiter(settings.redis_url)
+    api.state.mailer = Mailer(settings)
 
     api.add_middleware(OriginCheckMiddleware, allowed=settings.cors_origin_list)
     api.add_middleware(
@@ -106,7 +109,7 @@ def create_app(settings: Settings | None = None, *, encoder: Encoder | None = No
         return JSONResponse({"detail": "Internal server error"}, status_code=500)
 
     for r in (auth.router, profiles.router, projects.router, invitations.router, conversations.router,
-              research.router, dashboard.router, dashboard.health):
+              research.router, dashboard.router, dashboard.health, intake.router):
         api.include_router(r, prefix="/api/v1")
 
     sio = create_sio(settings)

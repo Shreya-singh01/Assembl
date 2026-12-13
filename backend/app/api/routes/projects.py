@@ -13,6 +13,7 @@ from app.schemas.social import InvitationOut, InviteByHandleIn, InviteIn, JoinRe
 from app.services import messaging, recommendations, teams
 from app.services import projects as svc
 from app.services.auth import user_brief
+from app.services.experiment import experiment_active
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -60,10 +61,28 @@ async def get_coverage(project_id: str, user: CurrentUser, db: Db):
 
 @router.get("/{project_id}/recommendations", responses={403: {}, 404: {}})
 async def get_recommendations(project_id: str, request: Request, user: CurrentUser, db: Db, settings: SettingsDep,
-                              limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
-    """Ranked candidates for the team as it currently stands (creator only)."""
+                              limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
+                              mode: Literal["balanced", "independent"] = "balanced"):
+    """Ranked candidates for the team as it currently stands (creator only).
+
+    With MARKET_BALANCING on, `balanced` (default) lists first the candidates featured to this
+    team by the congestion-aware assignment across all open teams; `independent` is pure score order.
+    Scores and explanations are identical in both modes."""
+    market_cfg = ({"capacity": settings.market_capacity, "per_slot": settings.market_per_slot}
+                  if settings.market_balancing and mode == "balanced" else None)
     return await recommendations.recommend(db, request.app.state.embedding_store, user, project_id, limit=limit,
-                                           offset=offset, timeout_s=settings.recommendation_timeout_s)
+                                           offset=offset, timeout_s=settings.recommendation_timeout_s,
+                                           experiment_on=experiment_active(settings), market_cfg=market_cfg)
+
+
+@router.get("/{project_id}/recommendations/set", responses={403: {}, 404: {}})
+async def get_recommended_set(project_id: str, request: Request, user: CurrentUser, db: Db, settings: SettingsDep,
+                              k: int = Query(2, ge=1, le=11), lam: float = Query(0.5, ge=0, le=2)):
+    """A complementary set of k candidates for k open positions, chosen jointly (creator only).
+    Greedy selection over a monotone submodular objective: at least 63% of the best set."""
+    return await recommendations.recommend_set(db, request.app.state.embedding_store, user, project_id, k=k, lam=lam,
+                                               timeout_s=settings.recommendation_timeout_s,
+                                               experiment_on=experiment_active(settings))
 
 
 @router.post("/{project_id}/invitations", response_model=InvitationOut, status_code=201, responses={403: {}, 404: {}, 409: {}})

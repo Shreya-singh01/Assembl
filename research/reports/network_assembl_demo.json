@@ -1,0 +1,23 @@
+{
+ "database": "assembl_demo",
+ "nodes": 75,
+ "edges": 63,
+ "components": 29,
+ "largest_component": 9,
+ "isolated": 7,
+ "mean_degree": 1.68,
+ "max_degree": 6,
+ "avg_clustering": 0.3453333333333333,
+ "communities": 29,
+ "modularity": 0.8888888888888883,
+ "degree_histogram": [
+  7,
+  34,
+  16,
+  14,
+  3,
+  0,
+  1
+ ],
+ "notice": "SYNTHETIC demo data: describes the generator, not real students."
+}

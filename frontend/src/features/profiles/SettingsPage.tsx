@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, errorMessage } from "../../api/client";
 import type { User } from "../../api/types";
-import { useAuth } from "../../app/AuthContext";
+import { useAuth, type SessionResponse } from "../../app/AuthContext";
 import { Button } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Feedback";
 import { Field, Toggle } from "../../components/ui/Form";
@@ -44,6 +44,7 @@ export function SettingsPage() {
       <PageHeader title="Privacy & account" subtitle={`Signed in as ${user?.email}. Your e-mail is never shown to other students.`} />
       {error && <Alert tone="error">{error}</Alert>}
       {user && <AccountCard user={user} onSaved={setUser} />}
+      <PasswordCard />
       <Card className="p-5">
         <h2 className="font-semibold">Research participation</h2>
         <p className="mb-4 mt-1 text-sm text-ink-soft">
@@ -121,6 +122,57 @@ function AccountCard({ user, onSaved }: { user: User; onSaved: (u: User) => void
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="flex justify-end">
           <Button type="submit" busy={busy} disabled={!changed}>Save changes</Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function PasswordCard() {
+  const { acceptSession } = useAuth();
+  const [form, setForm] = useState({ current: "", next: "", again: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (form.next.length < 10) return setMsg({ tone: "error", text: "Use a new password of at least 10 characters." });
+    if (form.next !== form.again) return setMsg({ tone: "error", text: "The new passwords don't match." });
+    setBusy(true);
+    setMsg(null);
+    try {
+      acceptSession(await api.post<SessionResponse>("/auth/password/change", { current_password: form.current, new_password: form.next }));
+      setForm({ current: "", next: "", again: "" });
+      setMsg({ tone: "success", text: "Password changed. You've been signed out on your other devices." });
+    } catch (err) {
+      setMsg({ tone: "error", text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-5">
+      <h2 className="font-semibold">Password</h2>
+      <p className="mb-4 mt-1 text-sm text-ink-soft">Changing it signs you out everywhere else. We'll e-mail you to confirm.</p>
+      <form onSubmit={save} className="space-y-4" noValidate>
+        <Field label="Current password">
+          {(id) => <input id={id} type="password" className="input" autoComplete="current-password" value={form.current} onChange={set("current")} />}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="New password" hint="At least 10 characters.">
+            {(id) => <input id={id} type="password" className="input" autoComplete="new-password" value={form.next} onChange={set("next")} />}
+          </Field>
+          <Field label="Repeat new password">
+            {(id) => <input id={id} type="password" className="input" autoComplete="new-password" value={form.again} onChange={set("again")} />}
+          </Field>
+        </div>
+        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+        <div className="flex justify-end">
+          <Button type="submit" busy={busy} disabled={!form.current || !form.next}>
+            Change password
+          </Button>
         </div>
       </form>
     </Card>

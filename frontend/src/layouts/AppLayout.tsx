@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { VerifyEmailBanner } from "../features/auth/AccountEmailPages";
 import { useAuth } from "../app/AuthContext";
 import { useSocket } from "../app/SocketContext";
 
@@ -88,6 +89,7 @@ export function AppLayout() {
         )}
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 py-8">
+        <VerifyEmailBanner />
         <Outlet />
       </main>
       <Footer />

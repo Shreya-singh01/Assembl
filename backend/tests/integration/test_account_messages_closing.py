@@ -23,9 +23,12 @@ def test_configured_admins():
     from app.core.admins import ADMIN_EMAILS, role_for
 
     assert {"sshreya.singh054@gmail.com", "saieshamittal.17@gmail.com", "aroravidhi342@gmail.com"} <= ADMIN_EMAILS
-    assert role_for("SAIESHAMITTAL.17@gmail.com".lower(), "student") == "admin"
-    assert role_for("someone@x.edu", "rater") == "rater"
-    assert role_for("admin_demo@demo.assembl.example", "admin") == "admin"
+    assert role_for("SAIESHAMITTAL.17@gmail.com".lower(), "student", email_verified=True) == "admin"
+    # an unverified address never gets admin: anyone could register with an admin's e-mail
+    assert role_for("saieshamittal.17@gmail.com", "student", email_verified=False) == "student"
+    assert role_for("saieshamittal.17@gmail.com", "admin", email_verified=False) == "student"
+    assert role_for("someone@x.edu", "rater", email_verified=False) == "rater"
+    assert role_for("admin_demo@demo.assembl.example", "admin", email_verified=False) == "admin"
 
 
 async def test_change_display_name_and_handle(make_client):

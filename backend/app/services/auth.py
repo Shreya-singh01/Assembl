@@ -7,7 +7,7 @@ from typing import Any
 
 from pymongo.errors import DuplicateKeyError
 
-from app.core.admins import role_for
+from app.core.admins import DEMO_DOMAIN_SUFFIX, role_for
 from app.core.config import Settings
 from app.core.errors import conflict
 from app.core.security import DUMMY_HASH, hash_password, new_token, token_digest, verify_password
@@ -15,6 +15,19 @@ from app.core.security import DUMMY_HASH, hash_password, new_token, token_digest
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class UnclaimedProfile(Exception):
+    """Registration hit an e-mail that already has a study-form profile without a login."""
+
+    def __init__(self, user: dict):
+        super().__init__("unclaimed study profile")
+        self.user = user
+
+
+def is_unclaimed(user: dict) -> bool:
+    """A profile published from the study form whose owner has not set a password yet."""
+    return user.get("source") == "intake" and not user.get("password_hash")
 
 
 async def register(db, settings: Settings, email: str, password: str, display_name: str, handle: str) -> dict:
@@ -25,11 +38,16 @@ async def register(db, settings: Settings, email: str, password: str, display_na
         "display_name": display_name,
         "handle": handle,
         "handle_key": handle.lower(),
-        "role": role_for(email, "student"),
+        "role": "student",  # admin only after the e-mail is verified (see sync_role)
+        "email_verified": False,
         "created_at": now(),
         "consent": {"terms_accepted_at": now(), "research_participation": False},
     }
-    if await db.users.find_one({"$or": [{"email": email}, {"handle_key": doc["handle_key"]}]}, {"_id": 1}):
+    existing = await db.users.find_one({"$or": [{"email": email}, {"handle_key": doc["handle_key"]}]},
+                                       {"_id": 1, "email": 1, "source": 1, "password_hash": 1})
+    if existing and existing["email"] == email and is_unclaimed(existing):
+        raise UnclaimedProfile(existing)
+    if existing:
         raise conflict("An account with that e-mail or handle already exists")
     try:
         res = await db.users.insert_one(doc)
@@ -41,7 +59,7 @@ async def register(db, settings: Settings, email: str, password: str, display_na
 
 async def authenticate(db, email: str, password: str) -> dict | None:
     user = await db.users.find_one({"email": email.strip().lower()})
-    if not user:
+    if not user or not user.get("password_hash"):  # no account, or a study-form profile without a login
         verify_password(password, DUMMY_HASH)  # equalise timing
         return None
     if not verify_password(password, user["password_hash"]):
@@ -51,7 +69,7 @@ async def authenticate(db, email: str, password: str) -> dict | None:
 
 async def sync_role(db, user: dict) -> dict:
     """Apply the admin list in app/core/admins.py to an existing account."""
-    role = role_for(user["email"], user.get("role", "student"))
+    role = role_for(user["email"], user.get("role", "student"), email_verified=bool(user.get("email_verified")))
     if role != user.get("role"):
         await db.users.update_one({"_id": user["_id"]}, {"$set": {"role": role}})
         user = {**user, "role": role}
@@ -106,6 +124,8 @@ def user_out(user: dict, profile_complete: bool = False) -> dict[str, Any]:
         "display_name": user["display_name"],
         "handle": user["handle"],
         "role": user.get("role", "student"),
+        # synthetic demo accounts use an undeliverable domain; treat them as verified
+        "email_verified": bool(user.get("email_verified")) or user["email"].endswith(DEMO_DOMAIN_SUFFIX),
         "created_at": user["created_at"],
         "consent": {k: v for k, v in user.get("consent", {}).items()},
         "profile_complete": profile_complete,
@@ -135,3 +155,42 @@ async def update_account(db, user: dict, display_name: str | None, handle: str |
     except DuplicateKeyError:
         raise conflict("That handle is already taken") from None
     return {**user, **update}
+
+
+# -- e-mail verification, passwords, claiming a study profile ------------------------
+
+
+async def mark_verified(db, user_id) -> None:
+    await db.users.update_one({"_id": user_id, "email_verified": {"$ne": True}},
+                              {"$set": {"email_verified": True, "email_verified_at": now()}})
+
+
+async def set_password(db, user_id, password: str) -> None:
+    """New password; every session of the account is signed out."""
+    await db.users.update_one({"_id": user_id}, {"$set": {"password_hash": hash_password(password),
+                                                          "password_changed_at": now()}})
+    await destroy_all_sessions(db, user_id)
+
+
+async def handle_taken(db, handle: str, user_id) -> bool:
+    return bool(await db.users.find_one({"handle_key": handle.lower(), "_id": {"$ne": user_id}}, {"_id": 1}))
+
+
+async def claim(db, user: dict, password: str, handle: str | None) -> dict:
+    """Turn a study-form profile into a normal account the respondent can sign in to."""
+    update: dict[str, Any] = {
+        "password_hash": hash_password(password), "password_changed_at": now(),
+        "source": "intake_claimed", "claimed_at": now(),
+        "email_verified": True, "email_verified_at": now(),
+        "consent.terms_accepted_at": now(),
+    }
+    if handle and handle.lower() != user.get("handle_key"):
+        update.update(handle=handle, handle_key=handle.lower())
+    # the filter re-checks that nobody claimed it in between
+    try:
+        res = await db.users.update_one({"_id": user["_id"], "source": "intake", "password_hash": None}, {"$set": update})
+    except DuplicateKeyError:
+        raise conflict("That handle is already taken") from None
+    if not res.modified_count:
+        raise conflict("This profile has already been claimed; sign in instead")
+    return await db.users.find_one({"_id": user["_id"]})

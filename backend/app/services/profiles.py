@@ -176,6 +176,8 @@ def public_profile(doc: dict, user: dict) -> dict[str, Any]:
         "weekly_hours": doc.get("weekly_hours"),
         "work_mode": doc.get("work_mode"),
         "availability_stated": doc.get("availability") is not None,
+        # a real study-form respondent shown in the demo: no account yet, so no invitations or messages
+        "study_participant": user.get("source") == "intake",
     }
 
 

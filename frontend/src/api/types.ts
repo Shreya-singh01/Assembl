@@ -10,6 +10,7 @@ export interface User {
   display_name: string;
   handle: string;
   role: Role;
+  email_verified: boolean;
   created_at: string;
   consent: { terms_accepted_at?: string; research_participation?: boolean };
   profile_complete: boolean;
@@ -70,6 +71,8 @@ export interface PublicProfile {
   weekly_hours: number | null;
   work_mode: WorkMode | null;
   availability_stated: boolean;
+  /** A real study-form respondent shown in the demo: no account yet, so no invitations or messages. */
+  study_participant?: boolean;
 }
 
 export interface Requirement {
@@ -241,14 +244,27 @@ export interface RankedCandidate {
   explanation_text: string;
   invitation_status: string | null;
   profile: PublicProfile;
+  /** Position in pure score order (null in the ranked_only experiment arm). */
+  score_rank: number | null;
+  /** Featured to this team by the congestion-aware assignment across all open teams. */
+  featured: boolean | null;
+  /** How many other open teams have this candidate in their top 5 (null when balancing is off). */
+  demand: number | null;
 }
 
+export type Arm = "explained" | "ranked_only";
+
 export interface Recommendations {
+  /** Field-experiment arm. In "ranked_only" the order is the same but every reason is withheld:
+   *  team_coverage is null and candidates carry only rank, profile and invitation_status. */
+  arm: Arm;
+  /** "balanced": featured candidates first (min-cost-flow assignment); "independent": pure score order. */
+  mode: "balanced" | "independent";
   project_id: string;
   status: "ok" | "team_full" | "no_eligible_candidates" | "closed";
   open_positions: number;
   team_size: number;
-  team_coverage: TeamCoverage;
+  team_coverage: TeamCoverage | null;
   team_slots: number | null;
   configured_weights: Partial<Record<FeatureKey, number>>;
   active_weights: Partial<Record<FeatureKey, number>>;
@@ -263,6 +279,21 @@ export interface Recommendations {
   offset: number;
   candidates: RankedCandidate[];
   notice: string;
+}
+
+export interface RecommendedSet {
+  arm: Arm;
+  available: boolean;
+  status?: "ok" | "team_full" | "no_eligible_candidates";
+  k?: number;
+  lam?: number;
+  coverage_before?: number;
+  coverage_after?: number;
+  independent_top_k?: { candidate_ids: string[]; coverage_after: number; redundant: string[] };
+  members?: { step: number; added_coverage: number; quality: number; covers: string[]; profile: PublicProfile }[];
+  still_open?: string[];
+  redundant?: string[];
+  guarantee?: string;
 }
 
 export interface Conversation {

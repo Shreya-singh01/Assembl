@@ -37,6 +37,10 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("user_id", ASCENDING)]),
         IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0),
     ],
+    "email_tokens": [
+        IndexModel([("user_id", ASCENDING), ("purpose", ASCENDING)]),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0),
+    ],
     "profiles": [
         IndexModel([("visible", ASCENDING)]),
     ],
@@ -76,6 +80,11 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("scenario_id", ASCENDING), ("candidate_id", ASCENDING), ("rater_id", ASCENDING)], unique=True),
     ],
     "evaluation_runs": [IndexModel([("created_at", DESCENDING)])],
+    # C1 field experiment: what each team was shown
+    "impressions": [IndexModel([("project_id", ASCENDING), ("candidate_id", ASCENDING), ("ts", DESCENDING)])],
+    # real-data intake (Google Form import / public form)
+    "intake_students": [IndexModel([("email", ASCENDING)], unique=True), IndexModel([("created_at", DESCENDING)])],
+    "intake_teams": [IndexModel([("contact_email", ASCENDING)]), IndexModel([("created_at", DESCENDING)])],
 }
 
 

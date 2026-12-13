@@ -21,3 +21,10 @@ frontend/playwright-report/
 Thumbs.db
 .vscode/
 .idea/
+
+# Real study data (pilot): never commit
+research/scenarios/real/
+*students*.csv
+*teams*.csv
+ratings*.csv
+research/scenarios/hybrid/

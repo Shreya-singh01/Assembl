@@ -1,0 +1,14 @@
+\begin{table}[t]
+\centering
+\caption{Filling $k$ open positions on synthetic scenarios: team coverage reached (mean, 95\% bootstrap CI) by the independent top-$k$ of the ranking, joint greedy selection and the exact optimum; sets containing a redundant pick; and the worst greedy/optimum ratio of the objective (theoretical bound $1-1/e \approx 0.632$). $p$: Wilcoxon signed-rank, joint vs independent coverage.}
+\label{tab:joint}
+\small
+\begin{tabular}{ccccccccc}
+\hline
+$k$ & $n$ & Independent top-$k$ & Joint greedy & Exact optimum & Redundant sets & Worst ratio & Optimal & $p$ \\
+\hline
+2 & 45 & 0.963 {\scriptsize[0.941, 0.982]} & 0.977 {\scriptsize[0.959, 0.992]} & 0.977 {\scriptsize[0.959, 0.992]} & 37 / 25 & 0.942 & 87\% & 0.062 \\
+3 & 21 & 0.965 {\scriptsize[0.938, 0.988]} & 0.982 {\scriptsize[0.959, 1.000]} & 0.982 {\scriptsize[0.959, 1.000]} & 18 / 15 & 0.961 & 76\% & 0.125 \\
+\hline
+\end{tabular}
+\end{table}

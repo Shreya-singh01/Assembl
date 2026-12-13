@@ -89,3 +89,4 @@ class PublicProfileOut(BaseModel):
     weekly_hours: int | None
     work_mode: str | None
     availability_stated: bool
+    study_participant: bool = False

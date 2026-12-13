@@ -16,7 +16,7 @@ from typing import Any
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
-from app.core.errors import bad_request, forbidden, not_found, oid
+from app.core.errors import bad_request, conflict, forbidden, not_found, oid
 from app.services.auth import now, user_brief
 from app.services.profiles import is_discoverable
 from app.services.projects import users_by_id
@@ -35,8 +35,11 @@ async def get_or_create_direct(db, me: dict, other_id: str) -> dict:
     other = oid(other_id, "User")
     if other == me["_id"]:
         raise bad_request("You cannot message yourself")
-    if not await db.users.find_one({"_id": other}, {"_id": 1}):
+    target = await db.users.find_one({"_id": other}, {"_id": 1, "source": 1})
+    if not target:
         raise not_found("User")
+    if target.get("source") == "intake":
+        raise conflict("This student joined through the study form and has no account yet, so they can't receive messages")
     if not (await is_discoverable(db, other) or await _related(db, me["_id"], other)):
         raise not_found("User")
     key = ":".join(sorted([str(me["_id"]), str(other)]))

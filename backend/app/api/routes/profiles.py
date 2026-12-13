@@ -43,7 +43,7 @@ async def get_public_profile(user_id: str, user: CurrentUser, db: Db):
     visible only to people who share a team with that student."""
     uid = oid(user_id, "Profile")
     doc = await db.profiles.find_one({"_id": uid})
-    owner = await db.users.find_one({"_id": uid}, {"display_name": 1, "handle": 1})
+    owner = await db.users.find_one({"_id": uid}, {"display_name": 1, "handle": 1, "source": 1})
     if not doc or not owner:
         raise not_found("Profile")
     if not doc.get("visible") and uid != user["_id"]:

@@ -1,10 +1,16 @@
 """Evaluation scenarios: project + requirements + existing team + candidate pool
 + (optionally) suitability judgments.
 
-``provenance`` records where the scenario came from ("synthetic" or "real");
-``judgment_provenance`` records where its ratings came from ("none",
+``provenance`` records where the scenario came from ("synthetic", "real" or
+"hybrid"); ``judgment_provenance`` records where its ratings came from ("none",
 "simulated" or "human"). Only ``real`` scenarios with ``human`` judgments can
 support research claims; everything else is a pipeline demonstration.
+
+A ``hybrid`` scenario mixes consenting real participants with synthetic
+profiles (used while real responses are few). It must say, for every team
+member and candidate, which one it is (``team_origin`` / ``candidate_origin``),
+so that results can always be reported for the real candidates alone
+(``Scenario.real_only``).
 """
 
 from __future__ import annotations
@@ -22,7 +28,8 @@ from app.domain.skills import SkillRegistry, default_registry
 RATING_MIN, RATING_MAX = 0, 3
 RATING_LABELS = {0: "not suitable", 1: "marginally suitable", 2: "suitable", 3: "strongly suitable"}
 
-Provenance = Literal["synthetic", "real"]
+Provenance = Literal["synthetic", "real", "hybrid"]
+Origin = Literal["real", "synthetic"]
 JudgmentProvenance = Literal["none", "simulated", "human"]
 
 
@@ -50,6 +57,33 @@ class Scenario:
     committed_elsewhere: frozenset[str] = frozenset()
     notes: str = ""
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
+    candidate_origin: dict[str, Origin] = field(default_factory=dict)
+    team_origin: dict[str, Origin] = field(default_factory=dict)
+
+    def origin(self, candidate_id: str) -> Origin:
+        if self.provenance == "hybrid":
+            return self.candidate_origin[candidate_id]
+        return "real" if self.provenance == "real" else "synthetic"
+
+    @property
+    def real_candidate_ids(self) -> set[str]:
+        return {c.user_id for c in self.candidates if self.origin(c.user_id) == "real"}
+
+    def real_only(self) -> "Scenario | None":
+        """The same scenario restricted to real candidates (and their judgments).
+        None when no real candidate remains."""
+        keep = self.real_candidate_ids
+        if not keep:
+            return None
+        if len(keep) == len(self.candidates):
+            return self
+        return Scenario(
+            scenario_id=f"{self.scenario_id}~real", base_project_id=self.base_project_id, provenance=self.provenance,
+            project=self.project, team=self.team, candidates=tuple(c for c in self.candidates if c.user_id in keep),
+            judgments=[j for j in self.judgments if j.candidate_id in keep], judgment_provenance=self.judgment_provenance,
+            committed_elsewhere=self.committed_elsewhere, notes=self.notes, raw=self.raw,
+            candidate_origin={k: v for k, v in self.candidate_origin.items() if k in keep}, team_origin=self.team_origin,
+        )
 
     def labels(self, restrict_to: set[str] | None = None) -> dict[str, float]:
         """Mean rating per judged candidate (the graded relevance label).
@@ -73,8 +107,8 @@ class Scenario:
 
 def scenario_from_dict(d: dict[str, Any], registry: SkillRegistry | None = None) -> Scenario:
     registry = registry or default_registry()
-    if d.get("provenance") not in ("synthetic", "real"):
-        raise ValueError(f"scenario {d.get('scenario_id')}: provenance must be 'synthetic' or 'real'")
+    if d.get("provenance") not in ("synthetic", "real", "hybrid"):
+        raise ValueError(f"scenario {d.get('scenario_id')}: provenance must be 'synthetic', 'real' or 'hybrid'")
     jp = d.get("judgment_provenance", "none")
     if jp not in ("none", "simulated", "human"):
         raise ValueError("judgment_provenance must be none, simulated or human")
@@ -93,7 +127,15 @@ def scenario_from_dict(d: dict[str, Any], registry: SkillRegistry | None = None)
         committed_elsewhere=frozenset(d.get("committed_elsewhere", [])),
         notes=d.get("notes", ""),
         raw=d,
+        candidate_origin=dict(d.get("candidate_origin") or {}),
+        team_origin=dict(d.get("team_origin") or {}),
     )
+    if s.provenance == "hybrid":
+        for what, people, origin in (("candidate", s.candidates, s.candidate_origin), ("team member", s.team, s.team_origin)):
+            ids = {p.user_id for p in people}
+            if set(origin) != ids or not set(origin.values()) <= {"real", "synthetic"}:
+                raise ValueError(f"scenario {s.scenario_id}: hybrid scenarios must label every {what} "
+                                 f"as 'real' or 'synthetic'")
     known = {c.user_id for c in s.candidates}
     stray = {j.candidate_id for j in judgments} - known
     if stray:

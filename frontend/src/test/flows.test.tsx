@@ -21,7 +21,7 @@ function mockFetch(handler: Handler) {
   return fn;
 }
 
-const USER = { id: "u1", email: "a@x.edu", display_name: "Asha", handle: "asha", role: "student", created_at: "2026-01-01T00:00:00Z", consent: {}, profile_complete: true };
+const USER = { id: "u1", email: "a@x.edu", display_name: "Asha", handle: "asha", role: "student", email_verified: true, created_at: "2026-01-01T00:00:00Z", consent: {}, profile_complete: true };
 
 beforeEach(() => setCsrfToken(null));
 afterEach(() => vi.unstubAllGlobals());
@@ -125,5 +125,86 @@ describe("recommendations journey", () => {
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ candidate_id: "b", role: "Backend" });
     expect(await screen.findByText(/Invitation sent to Bea/)).toBeInTheDocument();
+  });
+});
+
+function renderAt(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe("e-mail links and account recovery", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("forgot password always confirms without revealing whether the account exists", async () => {
+    const f = mockFetch((url) => {
+      if (url.endsWith("/auth/me")) return { status: 401, body: { detail: "Not signed in" } };
+      if (url.endsWith("/auth/password/forgot")) return { status: 202, body: { detail: "ok" } };
+      return { status: 404, body: {} };
+    });
+    renderAt("/login");
+    await userEvent.click(await screen.findByRole("link", { name: "Forgot password?" }));
+    await userEvent.type(screen.getByLabelText("E-mail"), "a@x.edu");
+    await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+    expect(await screen.findByText(/If that address has an account/)).toBeInTheDocument();
+    const call = f.mock.calls.find(([u]) => String(u).endsWith("/auth/password/forgot"))!;
+    expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({ email: "a@x.edu" });
+  });
+
+  it("reset page sends the token from the link fragment and clears it from the address bar", async () => {
+    window.history.replaceState(null, "", "/reset-password#token=tok_from_mail_123456");
+    const f = mockFetch((url) => {
+      if (url.endsWith("/auth/me")) return { status: 401, body: { detail: "Not signed in" } };
+      if (url.endsWith("/auth/password/reset")) return { status: 204 };
+      return { status: 404, body: {} };
+    });
+    renderAt("/reset-password");
+    await userEvent.type(await screen.findByLabelText("New password"), "a new passphrase");
+    await userEvent.type(screen.getByLabelText("Repeat password"), "a new passphrase");
+    await userEvent.click(screen.getByRole("button", { name: "Set new password" }));
+    expect(await screen.findByText(/Your password has been changed/)).toBeInTheDocument();
+    const call = f.mock.calls.find(([u]) => String(u).endsWith("/auth/password/reset"))!;
+    expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({ token: "tok_from_mail_123456", new_password: "a new passphrase" });
+    expect(window.location.hash).toBe("");
+  });
+
+  it("claim page shows who the profile belongs to and signs in after claiming", async () => {
+    window.history.replaceState(null, "", "/claim#token=claim_token_1234567");
+    let claimed = false;
+    mockFetch((url) => {
+      if (url.endsWith("/auth/me")) return claimed ? { status: 200, body: { user: USER, csrf_token: "t" } } : { status: 401, body: { detail: "Not signed in" } };
+      if (url.endsWith("/auth/claim/info")) return { status: 200, body: { display_name: "Ria", handle: "study-1a2b3c4d", email_hint: "ri*@college.edu" } };
+      if (url.endsWith("/auth/claim/complete")) {
+        claimed = true;
+        return { status: 200, body: { user: USER, csrf_token: "t2" } };
+      }
+      return { status: 200, body: null };
+    });
+    renderAt("/claim");
+    expect(await screen.findByText("ri*@college.edu")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("New password"), "a new passphrase");
+    await userEvent.type(screen.getByLabelText("Repeat password"), "a new passphrase");
+    await userEvent.click(screen.getByRole("button", { name: "Claim profile and sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("accept the data-use terms");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Claim profile and sign in" }));
+    await waitFor(() => expect(claimed).toBe(true));
+  });
+
+  it("shows a resend banner until the e-mail is confirmed", async () => {
+    const f = mockFetch((url) => {
+      if (url.endsWith("/auth/me")) return { status: 200, body: { user: { ...USER, email_verified: false }, csrf_token: "t" } };
+      if (url.endsWith("/auth/resend-verification")) return { status: 204 };
+      return { status: 200, body: {} };
+    });
+    renderAt("/settings");
+    await userEvent.click(await screen.findByRole("button", { name: "Resend the link" }));
+    expect(await screen.findByText(/A new link is on its way/)).toBeInTheDocument();
+    expect(f.mock.calls.some(([u]) => String(u).endsWith("/auth/resend-verification"))).toBe(true);
   });
 });

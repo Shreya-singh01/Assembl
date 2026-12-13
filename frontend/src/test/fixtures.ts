@@ -16,6 +16,9 @@ export function candidate(overrides: Partial<RankedCandidate> & { id: string; na
     coverage_after: 1,
     explanation_text: `Adds Node.js (essential; stated proficiency 3 of 4). Proficiency is self-reported.`,
     invitation_status: null,
+    score_rank: null,
+    featured: false,
+    demand: null,
     explanation: {
       semantic_relevance: 0.5,
       team_coverage_before: 0.4,
@@ -81,6 +84,8 @@ export const LABELS = {
 
 export function recommendations(cands: RankedCandidate[]): Recommendations {
   return {
+    arm: "explained",
+    mode: "independent",
     project_id: "p1",
     status: "ok",
     open_positions: 2,

@@ -11,6 +11,7 @@ import { OMIT_LABELS, REASON_LABELS } from "../projects/labels";
 import { CandidateCard } from "./CandidateCard";
 import { compareCandidates, coverageAfter, FEATURE_COLORS, FEATURE_ORDER } from "./compare";
 import { CoverageChart } from "./CoverageChart";
+import { SetSuggestionPanel } from "./SetSuggestionPanel";
 
 const PAGE = 20;
 
@@ -48,8 +49,9 @@ function WeightsPanel({ r }: { r: Recommendations }) {
 export function RecommendationsPage() {
   const { projectId } = useParams();
   const [offset, setOffset] = useState(0);
+  const [mode, setMode] = useState<"balanced" | "independent">("balanced");
   const project = useAsync(() => api.get<Project>(`/projects/${projectId}`), [projectId]);
-  const recs = useAsync(() => api.get<Recommendations>(`/projects/${projectId}/recommendations`, { limit: PAGE, offset }), [projectId, offset]);
+  const recs = useAsync(() => api.get<Recommendations>(`/projects/${projectId}/recommendations`, { limit: PAGE, offset, mode }), [projectId, offset, mode]);
   const [hover, setHover] = useState<RankedCandidate | null>(null);
   const [selected, setSelected] = useState<RankedCandidate[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -62,16 +64,20 @@ export function RecommendationsPage() {
   const r = recs.data;
   const p = project.data;
 
-  const invite = async (c: RankedCandidate, role: string | null) => {
+  const explained = r?.arm !== "ranked_only";
+
+  const sendInvite = async (userId: string, name: string, role: string | null) => {
     setNotice(null);
     try {
-      await api.post(`/projects/${projectId}/invitations`, { candidate_id: c.profile.user_id, role, message: "" });
-      setNotice({ tone: "success", text: `Invitation sent to ${c.profile.display_name}. The ranking updates when someone joins.` });
+      await api.post(`/projects/${projectId}/invitations`, { candidate_id: userId, role, message: "" });
+      setNotice({ tone: "success", text: `Invitation sent to ${name}. The ranking updates when someone joins.` });
       reload();
     } catch (e) {
       setNotice({ tone: "error", text: errorMessage(e) });
     }
   };
+
+  const invite = (c: RankedCandidate, role: string | null) => sendInvite(c.profile.user_id, c.profile.display_name, role);
 
   const toggleSelect = (c: RankedCandidate, v: boolean) =>
     setSelected((cur) => (v ? [...cur.filter((x) => x.profile.user_id !== c.profile.user_id), c].slice(-2) : cur.filter((x) => x.profile.user_id !== c.profile.user_id)));
@@ -83,7 +89,7 @@ export function RecommendationsPage() {
         subtitle="Candidates are ranked for your team as it stands now. When someone joins or leaves, coverage is recomputed and the list refreshes."
         actions={
           <>
-            {selected.length === 2 && <Button variant="secondary" onClick={() => setCompareOpen(true)}>Compare selected</Button>}
+            {explained && selected.length === 2 && <Button variant="secondary" onClick={() => setCompareOpen(true)}>Compare selected</Button>}
             <ButtonLink to={`/projects/${projectId}`} variant="secondary">Back to project</ButtonLink>
           </>
         }
@@ -94,6 +100,23 @@ export function RecommendationsPage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
           <div className="order-2 space-y-4 lg:order-1">
             {r.warnings.map((w) => <Alert key={w} tone="warning">{w}</Alert>)}
+            {explained && (r.mode === "balanced" || mode === "independent") && r.status === "ok" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line p-3 text-sm">
+                <p className="text-ink-soft">
+                  {r.mode === "balanced"
+                    ? "Balanced across all open teams: strong candidates are spread out so they aren't flooded with invitations, and more people get seen. Scores are unchanged."
+                    : "Pure score order: the same top candidates may be at the top of many teams' lists."}
+                </p>
+                <div role="group" aria-label="Ordering" className="flex gap-1">
+                  {(["balanced", "independent"] as const).map((m) => (
+                    <Button key={m} size="sm" variant={mode === m ? "primary" : "secondary"} aria-pressed={mode === m}
+                      onClick={() => { setOffset(0); setMode(m); }}>
+                      {m === "balanced" ? "Balanced" : "Pure score order"}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
             {r.status === "team_full" && (
               <EmptyState title="Your team is complete">The team has reached its target size, so no further recommendations are produced. Raise the target size to keep recruiting.</EmptyState>
             )}
@@ -109,13 +132,14 @@ export function RecommendationsPage() {
               <CandidateCard
                 key={c.profile.user_id}
                 c={c}
+                explained={explained}
                 labels={r.feature_labels}
                 vacantRoles={p?.vacant_roles ?? []}
                 canInvite={r.status === "ok"}
                 selected={selected.some((s) => s.profile.user_id === c.profile.user_id)}
                 onSelect={(v) => toggleSelect(c, v)}
                 onInvite={(role) => invite(c, role)}
-                onHover={setHover}
+                onHover={explained ? setHover : undefined}
               />
             ))}
             {r.total > PAGE && (
@@ -129,6 +153,7 @@ export function RecommendationsPage() {
             )}
           </div>
           <aside className="order-1 space-y-4 lg:order-2" aria-label="Team context">
+            {explained && r.team_coverage && <>
             <Card className="p-4">
               <h2 className="mb-1 font-semibold">Team coverage</h2>
               <p className="mb-3 text-xs text-ink-soft">{hover ? `Showing what ${hover.profile.display_name} would add.` : "Hover a candidate to preview what they would add."}</p>
@@ -138,6 +163,11 @@ export function RecommendationsPage() {
               <h2 className="mb-3 font-semibold">How this list is scored</h2>
               <WeightsPanel r={r} />
             </Card>
+            {r.status === "ok" && (
+              <SetSuggestionPanel projectId={projectId!} openPositions={r.open_positions}
+                onInvite={(id, name) => sendInvite(id, name, null)} />
+            )}
+            </>}
             <Card className="p-4 text-sm">
               <h2 className="mb-2 font-semibold">Candidate pool</h2>
               <p className="num">
@@ -156,7 +186,7 @@ export function RecommendationsPage() {
           </aside>
         </div>
       )}
-      {selected.length === 2 && r && (
+      {explained && selected.length === 2 && r && (
         <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title="Why one candidate ranks above the other" wide>
           <CompareView a={selected[0]} b={selected[1]} labels={r.feature_labels} />
         </Dialog>

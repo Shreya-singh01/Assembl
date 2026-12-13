@@ -42,7 +42,7 @@ async def live(app_and_db):
 async def _user(base, clients, name) -> tuple[Api, str]:
     c = httpx.AsyncClient(base_url=base)
     clients.append(c)
-    api = await Api(c).register(name)
+    api = await Api(c).register(name, verify=False)
     return api, c.cookies.get("assembl_session")
 
 

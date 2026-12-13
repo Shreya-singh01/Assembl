@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, ApiError, setCsrfToken } from "../api/client";
 import type { User } from "../api/types";
 
-interface SessionResponse {
+export interface SessionResponse {
   user: User;
   csrf_token: string;
 }
@@ -15,6 +15,8 @@ interface AuthValue {
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   setUser: (u: User | null) => void;
+  /** Adopt a session returned by another endpoint (password change, profile claim). */
+  acceptSession: (s: SessionResponse) => User;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -52,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ready,
       setUser,
       refresh,
+      acceptSession: accept,
       login: async (email, password) => accept(await api.post<SessionResponse>("/auth/login", { email, password })),
       register: async (data) => accept(await api.post<SessionResponse>("/auth/register", data)),
       logout: async () => {

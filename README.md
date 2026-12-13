@@ -252,6 +252,21 @@ Any `<first>_demo<N>@demo.assembl.example` is a student.
 
 When the platform goes live, set `MONGODB_DB=assembl` for real students. The synthetic data stays separate in `assembl_demo`.
 
+Real **study** data is collected before the app is deployed:
+
+1. **Collect:** circulate the two Google Forms (student profile and team requirements).
+2. **Import:** export the responses as CSV and import them into the `assembl_pilot` database with `python -m app.intake import`.
+3. **Build scenarios:** build pseudonymous research scenarios with `python -m app.intake scenarios`.
+
+After deployment, the same data can come in through the in-app form at `/join-study` (`INTAKE_ENABLED=true`). The exact form questions, consent text and commands are in [docs/data-collection.md](docs/data-collection.md).
+
+Two research features are built on top of the engine:
+
+- **Joint set suggestion (C2):** the "Fill several places at once" panel on the recommendations page (`GET /projects/{id}/recommendations/set?k=`). It picks k complementary candidates together, with a (1−1/e) guarantee.
+- **Congestion-aware recommendations (C3, graph theory):** with `MARKET_BALANCING=true`, every open team's ranking is combined into one bipartite graph (teams × candidates, edge weight = score). The featured candidates are then chosen by min-cost flow (a max-weight b-matching), so a popular student is featured to at most `MARKET_CAPACITY` teams. Each team's list shows its featured candidates first ("Suggested for your team"), with an "In demand" note on popular candidates. Scores and explanations are unchanged, and the "Pure score order" toggle restores the old order.
+- **Collaboration network:** a co-membership graph of who has worked with whom (`services/network.py`). Each candidate's network distance to the team (`net_dist`) is logged for the C1 study, to test whether explanations lead teams beyond familiar people. It is never a ranking input.
+- **Explainable-nudge experiment (C1):** per-project arms `explained` vs `ranked_only`, with impression and invitation logging. Enable it with `EXPERIMENT_ENABLED=true` on the pilot database.
+
 ### Becoming an admin locally
 
 Administrators are fixed in `backend/app/core/admins.py`: sshreya.singh054@gmail.com, saieshamittal.17@gmail.com and aroravidhi342@gmail.com. Register (or sign in) with one of them and you have the admin role. To change the list, edit that file; the change applies to existing accounts on their next request.
@@ -823,9 +838,15 @@ That gives three independent layers of protection.
 ### What is NOT implemented yet (session-related)
 These are listed again in §12:
 - **Idle timeout / sliding renewal:** `last_seen` is written at sign-in but never updated.
-- **"Sign out of all devices":** `destroy_all_sessions()` exists in `services/auth.py` but nothing calls it.
-- **Password change and reset:** neither exists, so nothing rotates sessions on a password change.
-- **E-mail verification:** none, which matters for the admin list (§12, item A3).
+- **"Sign out of all devices" button:** not exposed yet. `destroy_all_sessions()` is called on password change and reset.
+
+### E-mail verification, password reset and change, claiming a study profile
+- **Verification:** registering sends a 48-hour link (`/verify-email#token=…`). Until it is clicked, a banner in the app offers "Resend". The **admin role is granted only to verified addresses** in `backend/app/core/admins.py`, so nobody can take an admin address by registering it first.
+- **Forgot password:** `/forgot-password` always gives the same answer (no account enumeration) and sends a 1-hour, single-use link. Resetting signs out every session.
+- **Change password:** under Settings. It needs the current password, signs out other sessions and rotates this one.
+- **Claim your study profile:** respondents published with `python -m app.intake publish-demo` have no password. At `/claim` (or by trying to register or reset with that e-mail) they get a 24-hour link to set a password and a handle. The profile then becomes an ordinary account (`source: "intake_claimed"`), can be invited and messaged, and loses the "study participant" badge.
+- **Tokens:** random, single-use, purpose-bound (verify / reset / claim). Only their SHA-256 digest is stored in `email_tokens`, with a TTL index. They travel in the URL fragment, so they never reach server logs.
+- **Sending:** `EMAIL_BACKEND=console` (default) logs the link instead of sending it. `EMAIL_BACKEND=resend` sends through Resend's HTTP API. The server refuses to start in production without it.
 
 ---
 
@@ -995,6 +1016,11 @@ Backend settings are read from the environment or `backend/.env`. Frontend setti
 | `MESSAGE_RATE_LIMIT` / `MESSAGE_RATE_WINDOW_S` | `30` / `60` | |
 | `MAX_MESSAGE_CHARS` | `4000` | |
 | `RECOMMENDATION_TIMEOUT_S` | `30` | |
+| `EXPERIMENT_ENABLED` / `EXPERIMENT_DB` | `false` / `assembl_pilot` | C1 field experiment: arms, impression and invitation logging. Active only when `MONGODB_DB` equals `EXPERIMENT_DB`. |
+| `EMAIL_BACKEND` / `RESEND_API_KEY` / `EMAIL_FROM` | `console` / – / `Assembl <onboarding@resend.dev>` | Verification, reset and claim e-mails. `console` logs links only; production requires `resend` and a key, with `EMAIL_FROM` on a domain verified in Resend. |
+| `APP_BASE_URL` | `http://localhost:5173` | Public frontend URL used in e-mailed links; must be `https://` in production. |
+| `MARKET_BALANCING` / `MARKET_CAPACITY` / `MARKET_PER_SLOT` | `false` / `2` / `3` | C3: balance featured candidates across all open teams (min-cost flow); a candidate is featured to at most `CAPACITY` teams, and each open slot gets `PER_SLOT` featured candidates. |
+| `INTAKE_ENABLED` / `INTAKE_RATE_LIMIT` | `false` / `10` | Public study form `/join-study` (`POST /api/v1/intake/*`); submissions per IP per hour. Never served on `assembl_demo`. |
 | `SEED_DEMO` | `0` | `1` = add the synthetic demo data at startup (ignored in production) |
 | `ASSEMBL_TEST_SBERT` | unset | `1` = also run the test that loads the real model |
 | `VITE_API_BASE` | empty | Frontend: API origin. Empty = same origin (dev proxy or Vercel rewrite). |
@@ -1049,7 +1075,8 @@ None of this has been done yet. Follow it in order and tick each item off.
 **Do not** use `*.vercel.app` with `*.onrender.com` and `SameSite=None`. That is a third-party cookie, blocked by Safari and increasingly by Chrome, and sign-in would silently fail.
 
 ### 11.5 First-run checks after deploying (in a real browser)
-- [ ] Register the three admin accounts (listed in `backend/app/core/admins.py`) **immediately** (see §12, item A3 for why).
+- [ ] Register an account, check that the verification e-mail arrives (and isn't in spam), and click it. Admin accounts get the admin role only after this.
+- [ ] Use "Forgot password?" once to check the reset e-mail and the link back to the site (`APP_BASE_URL`).
 - [ ] Reload the page: you should stay signed in. That confirms the cookie works under your origins.
 - [ ] Edit your profile, which tests CSRF and the database.
 - [ ] Create a project and open Find members. The first request may take about 10 s while the model loads.
@@ -1078,8 +1105,8 @@ Ordered by priority, each with where to make the change.
 |---|---|---|---|
 | A1 | Never tested against a real MongoDB | The mock skips partial indexes, and atomic and TTL behaviour should be confirmed on a real server | Add a CI job running `pytest` with a `mongo:7` service and `MONGODB_URL` pointing at it; the test fixture currently always uses the mock (`tests/integration/conftest.py`) |
 | A2 | Not deployed | The cookie and socket set-up is untested in production | §11 |
-| A3 | **No e-mail verification** | Anyone could register an e-mail address they don't own, including one of the three admin addresses in `backend/app/core/admins.py` before its owner does. | Short term: register the three admin accounts yourselves immediately after deploying. Proper fix: an e-mail verification flow (needs an e-mail provider), granting admin only to verified addresses. |
-| A4 | No password reset and no password change | Locked-out users can't recover; no session rotation on password change | New endpoints and an e-mail flow; on change, call the existing, unused `destroy_all_sessions()` |
+| A3 | ~~No e-mail verification~~ **Done** | Verification links; admin only for verified addresses | §3 "E-mail verification…". Students can still use the app unverified (banner only); require verification for invitations if spam appears. |
+| A4 | ~~No password reset and no password change~~ **Done** | Reset by e-mail and change in Settings, both rotating sessions | Same section |
 | A5 | An invitation can stay stuck in `accepting` | If the server crashes between the claim and the finish (§3.8), the invitation never returns to `pending` | A periodic job, or a check on read, that resets `accepting` invitations older than about 1 minute (`services/teams.py`) |
 | A6 | No abuse controls | No blocking or reporting users, and no message moderation | Block list per user, checked in `messaging.get_or_create_direct` / `send_message`; a report endpoint |
 
